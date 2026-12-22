@@ -57,8 +57,6 @@ Most hosts still default to Java 21, so check yours before you file a bug.
 
 | | |
 |---|---|
-| Mob farms and crowds | Stutters cut roughly in half |
-| Server thread | Roughly half the sampled pathfinding work |
 | Villages | Villager pathing comes off the tick too |
 | Mob behaviour | Same routes in ordinary play. Villagers set off a tick later, and route sharing can hand one mob a route another computed |
 | Quiet server | No difference. This does nothing until mobs are actually pathing |
