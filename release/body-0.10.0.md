@@ -8,9 +8,17 @@ When a mob wants to go somewhere, Minecraft searches for a route on the same thr
 
 ## What it does for you
 
-On a 219-mod server with 1,500 zombies chasing a player and 300 other mobs, **a typical tick was about 6% shorter** with PathWeaver on. That is the median of 26 on/off comparisons, and 20 of them were faster. [Numbers and method](https://github.com/Zimdin12/PathWeaver/blob/master/docs/PERFORMANCE.md).
+It depends on what your mobs do. Time per tick with PathWeaver on, compared with off:
 
-PathWeaver can only take away the time your server spends on finding routes. If that is a big part, you gain more. If it is almost none, you gain nothing.
+| Test | Ticks were | Faster in |
+|---|---|---|
+| **City**: 1,900 villagers going between work, the bells and bed | **about 30% shorter** | 15 of 15 comparisons |
+| **City under attack**: 1,000 villagers, 1,000 zombies | **about 28% shorter** | 9 of 9 |
+| Crowd: 1,500 zombies chasing a player on a 219-mod server | about 6% shorter | 20 of 26 |
+| Mob farm: 2,000 zombies around prey they cannot reach | about 4% shorter | 8 of 9 |
+| Trading hall: 1,000 villagers shut in cells | no difference | 3 of 9 |
+
+Cities gain most because every door that opens makes the villagers walking nearby look for their route again. Mobs that are shut in hardly search at all, so there is nothing to gain. [Numbers and method](https://github.com/Zimdin12/PathWeaver/blob/master/docs/PERFORMANCE.md).
 
 It only helps if pathfinding is what slows you down. [How to check with spark](https://github.com/Zimdin12/PathWeaver/blob/master/docs/IS-IT-YOUR-BOTTLENECK.md) takes ten minutes. Chunk generation, hopper lines and crowded animal pens are different problems, and PathWeaver does nothing for them.
 
