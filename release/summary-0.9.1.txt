@@ -1,1 +1,1 @@
-Moves mob pathfinding from the server thread to spare CPU threads, for fewer lag spikes with many mobs. Server-side: players who join do not need it.
+Lots of mobs, less lag. Finds mob routes on spare CPU cores instead of the server thread. Server-side, players who join do not need it.
