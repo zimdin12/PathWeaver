@@ -26,6 +26,7 @@ abstract class MobMixin {
 
     @WrapOperation(method = "serverAiStep()V", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/ai/control/MoveControl;tick()V"))
+    @SuppressWarnings("rawtypes") // generic from 26.4 on
     private void pathweaver$moveControl(MoveControl self, Operation<Void> vanilla) {
         pathweaver$steer(() -> vanilla.call(self));
     }
