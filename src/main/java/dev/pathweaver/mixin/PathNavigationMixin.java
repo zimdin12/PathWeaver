@@ -153,7 +153,7 @@ abstract class PathNavigationMixin implements SearchableNavigation {
 
     // ---- What MobSearches needs from this navigation ----
 
-    @Unique private boolean pathweaver$navigating;
+    @Unique private boolean pathweaver$steering;
 
     @Override
     public MobSearches pathweaver$searches() {
@@ -250,13 +250,13 @@ abstract class PathNavigationMixin implements SearchableNavigation {
     }
 
     @Override
-    public void pathweaver$navigating(boolean inTick) {
-        pathweaver$navigating = inTick;
+    public void pathweaver$steering(boolean steering) {
+        pathweaver$steering = steering;
     }
 
     @Override
-    public boolean pathweaver$isNavigating() {
-        return pathweaver$navigating;
+    public boolean pathweaver$isSteering() {
+        return pathweaver$steering;
     }
 
     @Override

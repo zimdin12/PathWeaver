@@ -132,9 +132,9 @@ class MobSearchesTest {
     }
 
     @Test
-    void navigationsOwnTickDoesNotForceAnAnswer() {
+    void steeringDoesNotForceAnAnswer() {
         moveTo(A);
-        navigation.pathweaver$navigating(true);
+        navigation.pathweaver$steering(true);
         assertFalse(searches.owesAnswer(true));
     }
 
@@ -211,10 +211,10 @@ class MobSearchesTest {
     void stuckCheckOnTheOldRouteKeepsTheNewRequest() {
         navigation.route = pathTo(B);
         moveTo(A);
-        navigation.pathweaver$navigating(true);
+        navigation.pathweaver$steering(true);
         searches.stopped();
         navigation.route = null;
-        navigation.pathweaver$navigating(false);
+        navigation.pathweaver$steering(false);
         Path route = pathTo(A);
         workerFinds(route);
         endTick();
@@ -401,8 +401,8 @@ class MobSearchesTest {
         @Override public boolean pathweaver$terrainChanged(AsyncSearch search) { return terrainChanged; }
         @Override public void pathweaver$recomputeSoon() { recomputeSoon = true; }
         @Override public long pathweaver$now() { return now; }
-        @Override public void pathweaver$navigating(boolean value) { inTick = value; }
-        @Override public boolean pathweaver$isNavigating() { return inTick; }
+        @Override public void pathweaver$steering(boolean value) { inTick = value; }
+        @Override public boolean pathweaver$isSteering() { return inTick; }
         @Override public NodeEvaluator pathweaver$evaluator() { return null; }
         @Override public PathFinder pathweaver$finder() { return null; }
     }

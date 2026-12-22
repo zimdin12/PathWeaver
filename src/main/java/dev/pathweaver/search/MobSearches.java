@@ -106,7 +106,7 @@ public final class MobSearches {
      */
     public boolean owesAnswer(boolean wantsRoute) {
         if (pending == null || pending.kind == Kind.BRAIN || answeredLater
-                || navigation.pathweaver$isNavigating()) {
+                || navigation.pathweaver$isSteering()) {
             return false;
         }
         Path route = navigation.pathweaver$route();
@@ -194,7 +194,7 @@ public final class MobSearches {
 
     public void stopped() {
         if (pending == null) return;
-        if (navigation.pathweaver$isNavigating() && pending.kind != Kind.RECOMPUTE) {
+        if (navigation.pathweaver$isSteering() && pending.kind != Kind.RECOMPUTE) {
             // The stuck check gave up on the old route. Vanilla would already be on the new one.
             pending.route = null;
         } else {

@@ -40,10 +40,13 @@ public interface SearchableNavigation {
 
     long pathweaver$now();
 
-    /** Set around the navigation's own tick, where asking "done?" does not mean the AI needs an answer. */
-    void pathweaver$navigating(boolean inTick);
+    /**
+     * Set while the navigation and the mob's controls move it along. They ask "done?" too, but only to turn the
+     * head or set the speed, and can do without the answer for a tick.
+     */
+    void pathweaver$steering(boolean steering);
 
-    boolean pathweaver$isNavigating();
+    boolean pathweaver$isSteering();
 
     NodeEvaluator pathweaver$evaluator();
 
