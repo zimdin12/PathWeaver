@@ -10,8 +10,8 @@ Fixed:
 - Repeated errors in one mod's movement rules no longer switch off normal walking too.
 - `enabled: false` now switches everything off.
 
-**Check your settings if you changed `compatibilityTier`, `trustedMods` or `overrideCompatibilityScan`.** The compatibility check is gone. It only knew exact versions of a few mods, and on a real modpack it switched everything off. If you had asked for it, PathWeaver switches itself off once and says so in the log. Set `enabled` to `true` in `config/pathweaver.json` to use it without the check.
+**Check your settings if you changed `compatibilityTier`, `trustedMods` or `overrideCompatibilityScan`.** The compatibility check is gone. It only knew exact versions of a few mods, and on a real modpack it switched everything off. If your settings file has it switched on (versions 0.3 and 0.4 did that by themselves), PathWeaver switches itself off once and says so in the log. Set `enabled` to `true` in `config/pathweaver.json` to use it without the check.
 
-Also removed: the route cache and the distance option, because neither was shown to help. `repathToleranceBlocks` now starts at 0, because 1 made mobs stop a block short of a moving target. Your settings file is updated for you.
+Also removed: the route cache and the distance option, because neither was shown to help. `repathToleranceBlocks` now starts at 0, because 1 made mobs stop a block short of a moving target. Your settings file is updated for you, and the old one is kept as `pathweaver.json.old`.
 
 New: `/pathweaver reload`, and a `/pathweaver status` that accounts for every search in plain words.

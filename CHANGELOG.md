@@ -20,14 +20,14 @@ One jar now runs on Minecraft 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
 
 ### Removed
 
-- **`compatibilityTier`, `trustedMods` and `allowModdedMobAsync`.** The check behind them only knew exact versions of a few mods, and on a real pack it switched everything off. If your settings asked for it, PathWeaver switches itself **off** once and tells you in the log. Set `enabled` to `true` to use it without the check.
+- **`compatibilityTier`, `trustedMods` and `allowModdedMobAsync`.** The check behind them only knew exact versions of a few mods, and on a real pack it switched everything off. If your settings file has it switched on (0.3 and 0.4 did that by themselves), PathWeaver switches itself **off** once and tells you in the log. Set `enabled` to `true` to use it without the check.
 - The route cache and the distance option. Neither was shown to help.
 - `maxResultAgeTicks`, `stalenessMoveThreshold` and `workerFailureWindowTicks`, now fixed at sensible values.
 
 ### Changed
 
 - `repathToleranceBlocks` is now 0 unless you set it. The old default of 1 made mobs stop a block short of a moving target.
-- `brainSinkAsync` is now called `villagerBrains`. Your settings file is updated for you.
+- `brainSinkAsync` is now called `villagerBrains`. Your settings file is updated for you, and the old one is kept as `pathweaver.json.old`.
 - `/pathweaver status` accounts for every search once, in plain words. New: `/pathweaver reload`.
 - The mod is about a sixth of its former size.
 

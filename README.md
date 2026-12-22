@@ -12,19 +12,20 @@ Only if pathfinding is what slows your server down, and only if a CPU core is fr
 
 ## Do mobs behave the same?
 
-They get the routes vanilla would find. The game tests compare both, block for block, for every mob in the game. Two differences remain:
+They get the routes vanilla would find. The game tests compare both, block for block, in small scenes with every mob PathWeaver handles. Two differences remain:
 
-- A mob may set off one tick (1/20 second) later.
+- A mob usually sets off one tick (1/20 second) later. With busy workers it can be more, up to a second.
 - Blocks are read while the world keeps running. If one changes in the middle of a search, the route is looked up again.
 
 If a mob's AI looks for its route before the search is done, PathWeaver runs the normal search on the spot. No mob waits for an answer it needs now.
 
 ## Other mods
 
-PathWeaver runs next to any mod, and other mods' pathfinding changes run on its worker threads too. It cannot know whether they were written for that. What it does about it:
+PathWeaver does not check your other mods. Their pathfinding changes run on its worker threads too, whether or not they were written for that. What it does about it:
 
-- A search that throws an error is done again on the server thread. After three errors in a minute, that kind of mob stays there until a restart, and the log names the mods it suspects.
-- Mobs with a mod's own path finder, or movement rules that cannot be copied exactly, are left alone.
+- A search that throws an error is done again on the server thread. After three errors in a minute, all mobs that move the same way (all walking mobs, for example) stay there until a restart, and the log names the mods it suspects.
+- Mobs whose mod brings its own path finder or navigation, or movement rules that cannot be copied exactly, are left alone.
+- If another mod replaces the same piece of Minecraft code, the game may stop at startup and name both mods.
 - Some mods' block rules look at the world to decide ("avoid this stove"). A search that meets one goes back to the server thread.
 
 An error it cannot see is still possible. Keep backups, as with any mod that changes how the server runs.

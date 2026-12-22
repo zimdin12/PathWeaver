@@ -8,22 +8,21 @@ When a mob wants to go somewhere, Minecraft searches for a route on the same thr
 
 ## What it does for you
 
-On a 219-mod server with 1,500 zombies chasing a player and 300 other mobs, **ticks were 5 to 7% shorter** with PathWeaver on. That is the average over 26 on/off comparisons, and 22 of them were faster. [Numbers and method](https://github.com/Zimdin12/PathWeaver/blob/master/docs/PERFORMANCE.md).
-
-Pathfinding was only about 6% of the work there. If it is a bigger part of yours, you gain more. If it is almost none, you gain nothing.
+PERFORMANCE_SECTION
 
 It only helps if pathfinding is what slows you down. [How to check with spark](https://github.com/Zimdin12/PathWeaver/blob/master/docs/IS-IT-YOUR-BOTTLENECK.md) takes ten minutes. Chunk generation, hopper lines and crowded animal pens are different problems, and PathWeaver does nothing for them.
 
 ## Do mobs behave the same?
 
-They get the routes Minecraft would find. The tests compare both, block for block, for every mob in the game. A mob may set off one tick (1/20 second) later. If its AI needs the route sooner than that, PathWeaver runs the normal search on the spot.
+They get the routes Minecraft would find. The tests compare both, block for block, in small scenes with every mob PathWeaver handles. A mob usually sets off one tick (1/20 second) later. If its AI needs the route sooner, PathWeaver runs the normal search on the spot.
 
 ## Other mods
 
-It runs next to any mod, and other mods' changes to pathfinding then run on its worker threads too. PathWeaver cannot know whether they were written for that, so:
+PathWeaver does not check your other mods. Their changes to pathfinding run on its worker threads too, whether or not they were written for that. So:
 
-- a search that throws an error is done again on the server thread, and after three errors in a minute that kind of mob stays there. The log names the mods it suspects;
-- mobs with a mod's own path finder, or movement rules that cannot be copied exactly, are left alone.
+- a search that throws an error is done again on the server thread. After three errors in a minute, all mobs that move the same way (all walking mobs, for example) stay there until a restart. The log names the mods it suspects;
+- mobs whose mod brings its own path finder or navigation, or movement rules that cannot be copied exactly, are left alone;
+- if another mod replaces the same piece of Minecraft code, the game may stop at startup and name both mods.
 
 An error it cannot see is still possible. **Keep backups**, as with any mod that changes how the server runs.
 
