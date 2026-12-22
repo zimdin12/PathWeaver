@@ -26,5 +26,9 @@
   "body": {
     "new": "release/body-0.10.0.md",
     "live": "release/body-0.9.1.md"
+  },
+  "summary": {
+    "new": "release/summary-0.10.0.txt",
+    "live": "release/summary-0.9.1.txt"
   }
 }

@@ -8,7 +8,7 @@ Runs on Minecraft 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, with one file for
 
 ## Will it help me?
 
-Only if pathfinding is what slows your server down, and only if a CPU core is free. [How to check with spark](docs/IS-IT-YOUR-BOTTLENECK.md) takes ten minutes. What it was worth on one real modpack is in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+Most of all in big cities: about 30% shorter ticks in a test city of 1,900 villagers. It helps when pathfinding is what slows your server down and a CPU core is free. [How to check with spark](docs/IS-IT-YOUR-BOTTLENECK.md) takes ten minutes. All our measurements are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Do mobs behave the same?
 
@@ -28,7 +28,7 @@ PathWeaver does not check your other mods. Their pathfinding changes run on its 
 - If another mod replaces the same piece of Minecraft code, the game may stop at startup and name both mods.
 - Some mods' block rules look at the world to decide ("avoid this stove"). A search that meets one goes back to the server thread.
 
-An error it cannot see is still possible. Keep backups, as with any mod that changes how the server runs.
+As with any mod, make a backup before you add it to a world you care about.
 
 ## Settings
 

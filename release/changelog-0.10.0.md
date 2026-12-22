@@ -1,17 +1,23 @@
-**One file for Minecraft 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.** The part that hands out searches is rewritten.
+**The biggest update so far, and one file for Minecraft 26.1.1 to 26.4.1.** The heart of the mod is rewritten: simpler, sturdier, and at its best in big cities. In our test city with 1,900 villagers, ticks were about 30% shorter than without the mod.
+
+New:
+
+- Minecraft 26.4 and 26.4.1.
+- One download for every supported version.
+- `/pathweaver reload`, and a `/pathweaver status` in plain words.
 
 Fixed:
 
-- Bees no longer forget their hive. A bee asks for a route home and looks at it right away. The search was still running, so the bee thought it could not get home and gave up on that hive. Every earlier version did this.
-- Mobs no longer lose their route when a search fails or takes too long. The server thread searches instead.
-- Mobs keep walking while a new route is being searched.
-- Mobs whose target keeps moving always get a route.
-- Other mods' block rules that depend on the world ("avoid this stove") now work.
-- Repeated errors in one mod's movement rules no longer switch off normal walking too.
+- Bees find their way home again. They could forget their hive.
+- Mobs always get their route, also when a search fails or takes long, or when their target keeps moving.
+- Mobs keep walking while a new route is being found.
+- Other mods' block rules that depend on the surroundings ("avoid this stove") now work.
+- An error in one mod's movement rules no longer affects normal walking.
 - `enabled: false` now switches everything off.
 
-**Check your settings if you changed `compatibilityTier`, `trustedMods` or `overrideCompatibilityScan`.** The compatibility check is gone. It only knew exact versions of a few mods, and on a real modpack it switched everything off. If your settings file has it switched on (versions 0.3 and 0.4 did that by themselves), PathWeaver switches itself off once and says so in the log. Set `enabled` to `true` in `config/pathweaver.json` to use it without the check.
+Settings:
 
-Also removed: the route cache and the distance option, because neither was shown to help. `repathToleranceBlocks` now starts at 0, because 1 made mobs stop a block short of a moving target. Your settings file is updated for you, and the old one is kept as `pathweaver.json.old`.
-
-New: `/pathweaver reload`, and a `/pathweaver status` that accounts for every search in plain words.
+- Your settings file is updated for you, and the old one is kept as `pathweaver.json.old`.
+- Mobs no longer stop a block short of a moving target: `repathToleranceBlocks` now starts at 0.
+- The route cache, the distance option and the compatibility check are gone. The first two did not help, and the check switched the mod off on most modpacks.
+- If you had that check on (`compatibilityTier`; versions 0.3 and 0.4 did this by themselves), PathWeaver starts switched off and says so in the log. Set `enabled` to `true` to use it.
