@@ -140,15 +140,15 @@ public final class AnswerTest {
         Mobs.fill(helper, 3, 2, 1, 3, 3, 7, Blocks.STONE);
         Villager villager = helper.spawn(Mobs.<Villager>type("villager"), new BlockPos(1, 2, 6));
         BlockPos target = helper.absolutePos(new BlockPos(6, 2, 6));
+        BlockPos detour = helper.absolutePos(new BlockPos(1, 2, 1));
         long before = PathWeaverRuntime.get().ended(Outcome.HANDED_TO_BRAIN);
-        helper.onEachTick(() -> {
-            if (!villager.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
-                villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 0.6F, 1));
-            }
-        });
+        // The place changes while it walks, and the brain has to turn the villager around.
+        helper.onEachTick(() -> villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET,
+            new WalkTarget(helper.getTick() < 15 ? detour : target, 0.6F, 1)));
         helper.succeedWhen(() -> {
             check(helper, villager.blockPosition().distManhattan(target) <= 1, "the villager is not there yet");
-            check(helper, PathWeaverRuntime.get().ended(Outcome.HANDED_TO_BRAIN) > before, "no route came from a worker");
+            check(helper, PathWeaverRuntime.get().ended(Outcome.HANDED_TO_BRAIN) >= before + 2,
+                "the routes did not come from workers");
         });
     }
 }

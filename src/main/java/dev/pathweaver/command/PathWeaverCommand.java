@@ -47,14 +47,10 @@ public final class PathWeaverCommand {
     public static List<String> status() {
         PathWeaverRuntime runtime = PathWeaverRuntime.get();
         List<String> lines = new ArrayList<>();
-        if (runtime.isUnknownFabric()) {
-            return List.of("PathWeaver is off: it does not know this version of Fabric API. Look for an update.");
-        }
-        if (!runtime.isRunning()) return List.of("PathWeaver is off: no world is running.");
-        lines.add(PathWeaverConfig.get().enabled
-            ? "PathWeaver is on. Workers: " + runtime.pool().threads() + ", searches out now: " + runtime.pool().busy()
-                + " of at most " + runtime.pool().limit() + "."
-            : "PathWeaver is off in its settings. Mobs use normal Minecraft pathfinding.");
+        lines.add(onOrOff());
+        if (!runtime.isRunning()) return lines;
+        lines.add("Workers: " + runtime.pool().threads() + ". Searches out now: " + runtime.pool().busy()
+            + " of at most " + runtime.pool().limit() + ".");
         if (!runtime.switchedOff().isEmpty()) {
             lines.add("Switched off after repeated errors, until a restart: " + String.join(", ", runtime.switchedOff())
                 + ". The log has the error.");
@@ -79,6 +75,14 @@ public final class PathWeaverCommand {
                 + ". The log has the first error.");
         }
         return lines;
+    }
+
+    private static String onOrOff() {
+        if (PathWeaverRuntime.get().isUnknownFabric()) {
+            return "PathWeaver is off: it does not know this version of Fabric API. Look for an update.";
+        }
+        return PathWeaverConfig.get().enabled ? "PathWeaver is on."
+            : "PathWeaver is off in its settings. Mobs use normal Minecraft pathfinding.";
     }
 
     private static String label(Outcome.Group group) {
@@ -107,7 +111,8 @@ public final class PathWeaverCommand {
             else staying.computeIfAbsent(reason, key -> new ArrayList<>()).add(EntityType.getKey(type).toString());
         }
         List<String> lines = new ArrayList<>();
-        lines.add("PathWeaver can search on workers for " + eligible + " kinds of mob.");
+        lines.add(onOrOff());
+        lines.add("It can search on workers for " + eligible + " kinds of mob.");
         staying.forEach((reason, names) ->
             lines.add("Stays on the server thread, " + reason + ": " + String.join(", ", names)));
         return lines;
@@ -115,7 +120,7 @@ public final class PathWeaverCommand {
 
     private static List<String> reload() {
         PathWeaverConfig.use(new ConfigFile().load());
-        return List.of("PathWeaver read its settings again. It is " + (PathWeaverConfig.get().enabled ? "on" : "off")
-            + ". A new number of workers or searches applies after a restart.");
+        return List.of("Settings read again. " + onOrOff(),
+            "A new number of workers or searches applies after a restart.");
     }
 }

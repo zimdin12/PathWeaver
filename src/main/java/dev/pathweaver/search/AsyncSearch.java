@@ -33,7 +33,7 @@ public final class AsyncSearch implements Runnable {
     double speed;
     Path route;
 
-    private final Job job;
+    private Job job;
     private final Consumer<AsyncSearch> whenDone;
     private final AtomicReference<State> state = new AtomicReference<>(State.QUEUED);
     private Path result;
@@ -78,6 +78,7 @@ public final class AsyncSearch implements Runnable {
     /** Server thread, once: here for a cancelled search, by the runtime for a finished one. */
     public void release() {
         job.release();
+        job = null; // it holds chunks, and a brain may keep this object until it next wants to walk
     }
 
     public void deliver() {

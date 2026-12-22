@@ -225,8 +225,8 @@ abstract class PathNavigationMixin implements SearchableNavigation {
         return mob.isAlive() && !mob.isRemoved() && mob.level() == level;
     }
 
-    /** Further than this from where the search started, the route begins somewhere the mob no longer is. */
-    @Unique private static final double PATHWEAVER$MAX_DRIFT = 4.0;
+    /** Vanilla only cuts across to the next step of a route from this close. Further off, the mob would walk back. */
+    @Unique private static final double PATHWEAVER$MAX_DRIFT = 2.0;
 
     @Override
     public boolean pathweaver$movedFar(AsyncSearch search) {

@@ -110,7 +110,7 @@ def run(name, jar, scratch, port):
     if used < 10:
         problems.append(f"only {used} searches were used from workers")
     problems += [line for line in text.splitlines() if re.search(r"/(ERROR|FATAL)\]|threw an error|could not set up|Mixin.*WARN|pathweaver.*WARN", line)]
-    report = [line.split("]: ", 1)[-1] for line in text.splitlines() if re.search(r"PathWeaver (is|can|read)|Searches sent|used \d|again on|no longer|Stays on", line)]
+    report = [line.split("]: ", 1)[-1] for line in text.splitlines() if re.search(r"PathWeaver is|It can|Workers:|Searches sent|used \d|again on|no longer|Stays on", line)]
     return name, problems, "\n".join(report)
 
 
