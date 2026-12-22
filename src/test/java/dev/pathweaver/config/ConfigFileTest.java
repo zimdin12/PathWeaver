@@ -47,6 +47,7 @@ class ConfigFileTest {
         assertFalse(written.contains("compatibilityTier"));
         assertTrue(written.contains("\"villagerBrains\": false"));
         assertTrue(written.contains("\"configVersion\": 4"));
+        assertTrue(Files.readString(path.resolveSibling("pathweaver.json.old")).contains("\"UNSAFE\""), "a way back");
     }
 
     @Test
@@ -78,7 +79,10 @@ class ConfigFileTest {
     @Test
     void unreadableFileSwitchesOffAndIsLeftAlone() throws IOException {
         for (String broken : new String[] {"{\"enabled\": tru", "[]", "{\"configVersion\": \"x\"}",
-            "{\"configVersion\": 4, \"poolThreads\": \"many\"}", "{\"configVersion\": 4, \"poolThreads\": {}}", ""}) {
+            "{\"configVersion\": 4, \"poolThreads\": \"many\"}", "{\"configVersion\": 4, \"poolThreads\": {}}", "", "{\"configVersion\": null}",
+            "{\"configVersion\": 3, \"enabled\": true, \"compatibilityTier\": null}",
+            "{\"configVersion\": 3, \"enabled\": null}", "{\"configVersion\": 3, \"compatibilityTier\": {}}",
+            "{\"configVersion\": 3, \"compatibilityTier\": \"UNSAFE\", \"repathToleranceBlocks\": null}"}) {
             assertFalse(load(broken).enabled, broken);
             assertEquals(broken, Files.readString(path));
         }

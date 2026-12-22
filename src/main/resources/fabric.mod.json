@@ -19,7 +19,7 @@
   },
   "mixins": ["pathweaver.mixins.json"],
   "depends": {
-    "minecraft": ">=26.1.1 <26.5",
+    "minecraft": ">=26.1.1 <26.5-",
     "java": ">=25",
     "fabricloader": ">=${oldest_loader}",
     "fabric-api": "*"

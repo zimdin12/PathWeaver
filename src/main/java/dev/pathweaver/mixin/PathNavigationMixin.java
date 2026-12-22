@@ -15,6 +15,7 @@ import dev.pathweaver.search.RouteReuse;
 import dev.pathweaver.search.SearchableNavigation;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -44,7 +45,6 @@ abstract class PathNavigationMixin implements SearchableNavigation {
     @Shadow @Final protected Level level;
     @Shadow protected Path path;
     @Shadow protected boolean hasDelayedRecomputation;
-    @Shadow protected NodeEvaluator nodeEvaluator;
     @Shadow private BlockPos targetPos;
     @Shadow private int reachRange;
     @Shadow private float maxVisitedNodesMultiplier;
@@ -134,11 +134,16 @@ abstract class PathNavigationMixin implements SearchableNavigation {
     @Unique
     private boolean pathweaver$answerNowIfOwed(boolean wantsRoute) {
         if (pathweaver$searches == null || !pathweaver$searches.owesAnswer(wantsRoute)
-                || !((ServerLevel) level).getServer().isSameThread()) {
+                || !PathWeaverRuntime.get().isTicking(mob)) {
             return false;
         }
         pathweaver$searches.answerNow();
         return true;
+    }
+
+    @Inject(method = "setSpeedModifier(D)V", at = @At("HEAD"))
+    private void pathweaver$speedChanged(double speed, CallbackInfo ci) {
+        if (pathweaver$searches != null) pathweaver$searches.speedChanged(speed);
     }
 
     @Inject(method = "stop()V", at = @At("HEAD"))
@@ -204,11 +209,9 @@ abstract class PathNavigationMixin implements SearchableNavigation {
     @Override
     public AsyncSearch pathweaver$begin(Kind kind, Question question, double speed, Path route) {
         PathWeaverRuntime runtime = PathWeaverRuntime.get();
-        if (!(level instanceof ServerLevel server) || !runtime.accepts(server.getServer(), nodeEvaluator, pathFinder)) {
-            return null;
-        }
+        if (!runtime.accepts(mob, (PathNavigation) (Object) this, pathweaver$evaluator(), pathFinder)) return null;
         try {
-            PreparedSearch job = new PreparedSearch(mob, nodeEvaluator,
+            PreparedSearch job = new PreparedSearch(mob, pathweaver$evaluator(),
                 ((PathFinderAccessor) pathFinder).pathweaver$maxVisitedNodes(), maxVisitedNodesMultiplier, question);
             AsyncSearch search = new AsyncSearch(pathweaver$searches, kind, question, speed, maxVisitedNodesMultiplier,
                 route, pathweaver$now(), runtime.blockChanges().now(), mob.position(), job, runtime::finished);
@@ -222,7 +225,9 @@ abstract class PathNavigationMixin implements SearchableNavigation {
 
     @Override
     public boolean pathweaver$mobIsHere() {
-        return mob.isAlive() && !mob.isRemoved() && mob.level() == level;
+        return mob.isAlive() && !mob.isRemoved() && mob.level() == level
+            && level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(mob.getX()),
+                SectionPos.blockToSectionCoord(mob.getZ()));
     }
 
     /** Vanilla only cuts across to the next step of a route from this close. Further off, the mob would walk back. */
@@ -261,7 +266,7 @@ abstract class PathNavigationMixin implements SearchableNavigation {
 
     @Override
     public NodeEvaluator pathweaver$evaluator() {
-        return nodeEvaluator;
+        return ((PathFinderAccessor) pathFinder).pathweaver$evaluator(); // the one vanilla searches with
     }
 
     @Override

@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.PathFinder;
 
@@ -27,6 +30,7 @@ public final class PathWeaverRuntime {
     private final FailureBreaker breaker = new FailureBreaker();
     private final long[] outcomes = new long[Outcome.values().length];
     private MinecraftServer server;
+    private Entity ticking;
     private WorkerPool pool;
     private boolean unknownFabric;
     private long started;
@@ -92,10 +96,30 @@ public final class PathWeaverRuntime {
 
     // ---- Searches. Everything but finished() is server thread only. ----
 
+    /** Runs the tick of an entity and its passengers. */
+    public void tick(Entity entity, Runnable vanilla) {
+        Entity outer = ticking;
+        ticking = entity;
+        try {
+            vanilla.run();
+        } finally {
+            ticking = outer;
+        }
+    }
+
+    /**
+     * Whether this mob's own tick is running on the server thread. That is when its AI asks for routes, and when
+     * using one is safe. Code that asks at another time, or from another entity's tick, may be in the middle of
+     * unloading chunks, and following a route there would load them again.
+     */
+    public boolean isTicking(Mob mob) {
+        return ticking != null && mob.getRootVehicle() == ticking && server != null && server.isSameThread();
+    }
+
     /** Whether a new search from this kind of navigation may go to a worker right now. */
-    public boolean accepts(MinecraftServer asking, NodeEvaluator evaluator, PathFinder finder) {
-        if (pool == null || asking != server || !server.isSameThread() || !PathWeaverConfig.get().enabled) return false;
-        if (Eligibility.reasonToStay(evaluator, finder) != null || breaker.isOff(evaluator.getClass())) return false;
+    public boolean accepts(Mob mob, PathNavigation navigation, NodeEvaluator evaluator, PathFinder finder) {
+        if (pool == null || !isTicking(mob) || !PathWeaverConfig.get().enabled) return false;
+        if (Eligibility.reasonToStay(navigation, evaluator, finder) != null || breaker.isOff(evaluator.getClass())) return false;
         if (pool.hasRoom()) return true;
         full++;
         return false;

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.pathweaver.PathWeaver;
 import java.io.IOException;
@@ -39,10 +38,12 @@ public final class ConfigFile {
             boolean old = version(json) < PathWeaverConfig.VERSION;
             if (old) migrate(json);
             PathWeaverConfig config = GSON.fromJson(json, PathWeaverConfig.class).copy();
-            if (old) save(config);
+            if (old) {
+                Files.copy(path, path.resolveSibling("pathweaver.json.old"), StandardCopyOption.REPLACE_EXISTING);
+                save(config);
+            }
             return config;
-        } catch (IOException | JsonParseException | IllegalStateException | ClassCastException
-                 | NumberFormatException unreadable) {
+        } catch (IOException | RuntimeException unreadable) { // Gson has a different exception for every mistake
             PathWeaver.LOG.error("PathWeaver could not read {} and stays off. Fix the file or delete it to get the "
                 + "defaults back.", path, unreadable);
             PathWeaverConfig off = new PathWeaverConfig();
@@ -74,9 +75,10 @@ public final class ConfigFile {
         }
         if (flag(json, "enabled", true) && askedForChecking(json)) {
             json.addProperty("enabled", false);
-            PathWeaver.LOG.warn("PathWeaver switched itself off. Your settings asked it to run only with mods it had "
-                + "checked, and that check no longer exists: PathWeaver now runs next to any mod. If that is fine with "
-                + "you, set \"enabled\": true in config/pathweaver.json, and keep backups of your world.");
+            PathWeaver.LOG.warn("PathWeaver switched itself off. Your settings file had the check for other mods "
+                + "switched on (versions 0.3 and 0.4 did that by themselves), and that check no longer exists. If you "
+                + "want PathWeaver without it, set \"enabled\": true in config/pathweaver.json. Keep backups of your "
+                + "world. Your old settings are in pathweaver.json.old.");
         }
         if (json.has("brainSinkAsync")) json.add("villagerBrains", json.get("brainSinkAsync"));
         // 1 was the default, not a choice, and made mobs stop a block short of a moving target.

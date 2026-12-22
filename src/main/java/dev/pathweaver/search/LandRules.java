@@ -41,7 +41,7 @@ public final class LandRules {
     /** Stands in for Fabric's {@code map.get(block)}. Other threads still get the live answer. */
     public static Object lookUp(Map<?, ?> live, Object block) {
         if (SearchWorker.isSearching()) {
-            workerLookupSeen = true;
+            if (!workerLookupSeen) workerLookupSeen = true; // read by every worker, so written only once
             WorkerRule rule = rules.get(block);
             return rule == null ? null : rule.answers;
         }

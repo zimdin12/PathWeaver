@@ -74,7 +74,8 @@ def in_range(version, predicate):
     padded = lambda text: (number(text) + (0, 0, 0))[:3]
     tests = {">=": lambda a, b: a >= b, "<": lambda a, b: a < b, "<=": lambda a, b: a <= b, "=": lambda a, b: a == b}
     for part in predicate.split():
-        operator, bound = re.fullmatch(r"(>=|<=|<|=)?([0-9.]+)", part).groups()
+        # "<26.5-" also refuses the snapshots of 26.5, which no release file lists.
+        operator, bound = re.fullmatch(r"(>=|<=|<|=)?([0-9.]+)-?", part).groups()
         if not tests[operator or "="](padded(version), padded(bound)):
             return False
     return True
@@ -105,7 +106,7 @@ def check_artifact(v):
     if not git(v["tree"], "branch", "-r", "--contains", v["commit"]):
         fail(f"{v['commit']} is not on the public remote, so nobody could read the source of this jar")
     path = os.path.realpath(os.path.join(v["tree"], v["jar"]))
-    if os.path.dirname(path) != os.path.realpath(os.path.join(v["tree"], "build", "libs")):
+    if not re.fullmatch(r"build[/\\\\]([0-9.]+[/\\\\])?libs[/\\\\][^/\\\\]+", os.path.relpath(path, os.path.realpath(v["tree"]))):
         fail(f"{path} was not built in {v['tree']}")
     with open(path, "rb") as f:
         blob = f.read()

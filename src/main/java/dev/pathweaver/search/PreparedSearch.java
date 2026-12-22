@@ -6,10 +6,13 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Vanilla's own search with everything it takes from the mob copied beforehand. Blocks are read live, from the
@@ -23,6 +26,9 @@ public final class PreparedSearch implements AsyncSearch.Job {
     private final NodeEvaluator evaluator;
     private final PathFinder finder;
     private final Map<PathType, Float> costs;
+    final Node start;
+    final Vec3 position;
+    final AABB box;
     final float stepHeight;
     final int maxFallDistance;
 
@@ -32,6 +38,8 @@ public final class PreparedSearch implements AsyncSearch.Job {
         this.mob = mob;
         this.question = question;
         this.visitMultiplier = visitMultiplier;
+        position = mob.position();
+        box = mob.getBoundingBox();
         stepHeight = mob.maxUpStep();
         maxFallDistance = mob.getMaxFallDistance();
         region = regionAround(mob, question);
@@ -43,6 +51,7 @@ public final class PreparedSearch implements AsyncSearch.Job {
         SearchWorker.preparing(true);
         try {
             evaluator.prepare(region, mob);
+            start = evaluator.getStart(); // reads where the mob stands and whether it swims
             costs = copyOfCosts(costSource(mob));
         } finally {
             SearchWorker.preparing(false);

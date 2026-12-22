@@ -67,6 +67,9 @@ public final class MobSearches {
      * {@link #routeMeanwhile()} instead of searching.
      */
     public boolean takeOver(Question question) {
+        // Before touching the search that is out: vanilla may refuse this request, a mob in the air for one, and
+        // then the earlier one still counts. If vanilla uses a route instead, routeInstalled() hears of it.
+        if (navigation.pathweaver$needsNoSearch(question)) return false;
         if (pending != null) {
             boolean same = pending.kind == request.kind && pending.question.equals(question);
             if (same && !isOld(pending)) {
@@ -77,7 +80,6 @@ public final class MobSearches {
             drop(Outcome.REPLACED);
             replacedInARow++;
         }
-        if (navigation.pathweaver$needsNoSearch(question)) return false;
         if (replacedInARow >= MAX_REPLACED_IN_A_ROW) {
             replacedInARow = 0;
             return false;
@@ -200,6 +202,10 @@ public final class MobSearches {
         } else {
             drop(Outcome.STOPPED);
         }
+    }
+
+    public void speedChanged(double speed) {
+        if (pending != null) pending.speed = speed;
     }
 
     /** Someone gave the navigation a route directly, so nobody waits for the search any more. */

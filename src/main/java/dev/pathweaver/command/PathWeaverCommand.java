@@ -102,7 +102,7 @@ public final class PathWeaverCommand {
             try {
                 if (!(type.create(level, EntitySpawnReason.COMMAND) instanceof Mob mob)) continue;
                 reason = mob.getNavigation() instanceof SearchableNavigation navigation
-                    ? Eligibility.reasonToStay(navigation.pathweaver$evaluator(), navigation.pathweaver$finder())
+                    ? Eligibility.reasonToStay(mob.getNavigation(), navigation.pathweaver$evaluator(), navigation.pathweaver$finder())
                     : "has no normal navigation";
             } catch (Throwable failure) {
                 reason = "could not be created to look at";

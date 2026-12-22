@@ -20,7 +20,15 @@ import net.minecraft.world.level.pathfinder.Path;
 public final class AnswerTest {
     private static boolean moveTo(GameTestHelper helper, Mob mob, BlockPos target) {
         BlockPos to = helper.absolutePos(target);
-        return mob.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.25);
+        boolean[] moves = new boolean[1];
+        Mobs.asAi(mob, () -> moves[0] = mob.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.25));
+        return moves[0];
+    }
+
+    private static Path askForRoute(Mob mob) {
+        Path[] route = new Path[1];
+        Mobs.asAi(mob, () -> route[0] = mob.getNavigation().getPath());
+        return route[0];
     }
 
     private static boolean reaches(Path route, GameTestHelper helper, BlockPos target) {
@@ -49,13 +57,13 @@ public final class AnswerTest {
         BlockPos first = new BlockPos(6, 2, 6);
         BlockPos second = new BlockPos(6, 2, 1);
         moveTo(helper, zombie, first);
-        check(helper, reaches(navigation.getPath(), helper, first), "getPath() did not answer");
+        check(helper, reaches(askForRoute(zombie), helper, first), "getPath() did not answer");
         // Now with a route already in place, which must not be mistaken for the new one.
         moveTo(helper, zombie, second);
-        check(helper, reaches(navigation.getPath(), helper, second), "getPath() gave the old route");
+        check(helper, reaches(askForRoute(zombie), helper, second), "getPath() gave the old route");
         navigation.stop();
         moveTo(helper, zombie, first);
-        check(helper, !navigation.isDone(), "isDone() did not answer");
+        Mobs.asAi(zombie, () -> check(helper, !navigation.isDone(), "isDone() did not answer"));
         navigation.stop();
         moveTo(helper, zombie, second);
         navigation.stop();
@@ -66,13 +74,38 @@ public final class AnswerTest {
         });
     }
 
+    /**
+     * Code outside the mob's tick must not set off a search. Lithium asks every mob for its route while its chunk
+     * unloads, and answering there loaded chunks inside the unloading and crashed the server.
+     */
+    @GameTest
+    public void askingFromOutsideChangesNothing(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
+        Mob other = Mobs.still(helper, "zombie", 1, 2, 3);
+        BlockPos target = new BlockPos(6, 2, 6);
+        PathWeaverRuntime runtime = PathWeaverRuntime.get();
+        moveTo(helper, zombie, target);
+        long early = runtime.ended(Outcome.ASKED_EARLY);
+        check(helper, zombie.getNavigation().getPath() == null && zombie.getNavigation().isDone(), "an answer appeared");
+        Mobs.asAi(other, () -> check(helper, zombie.getNavigation().getPath() == null, "another mob's tick got an answer"));
+        check(helper, runtime.ended(Outcome.ASKED_EARLY) == early, "a search ran for someone else");
+        // And a request from outside is vanilla's from start to end.
+        long started = runtime.started();
+        BlockPos to = helper.absolutePos(target);
+        check(helper, other.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0), "the move was refused");
+        check(helper, runtime.started() == started, "a request from outside went to a worker");
+        check(helper, reaches(other.getNavigation().getPath(), helper, target), "a request from outside got no route");
+        helper.succeedWhen(() -> check(helper, reaches(Mobs.route(zombie), helper, target), "no route yet"));
+    }
+
     @GameTest
     public void spiderChases(GameTestHelper helper) {
         Mobs.floor(helper);
         Mob spider = Mobs.still(helper, "spider", 1, 2, 1);
         Mob prey = Mobs.still(helper, "pig", 6, 2, 6);
         long before = PathWeaverRuntime.get().started();
-        check(helper, spider.getNavigation().moveTo(prey, 1.0), "the chase was refused");
+        Mobs.asAi(spider, () -> check(helper, spider.getNavigation().moveTo(prey, 1.0), "the chase was refused"));
         check(helper, PathWeaverRuntime.get().started() == before + 1, "the search did not go to a worker");
         helper.succeedWhen(() -> check(helper, reaches(Mobs.route(spider), helper, new BlockPos(6, 2, 6)), "no route yet"));
     }
@@ -105,7 +138,7 @@ public final class AnswerTest {
             check(helper, before != null, "the first route is gone");
             zombie.setOnGround(true);
             long started = PathWeaverRuntime.get().started();
-            zombie.getNavigation().recomputePath();
+            Mobs.asAi(zombie, () -> zombie.getNavigation().recomputePath());
             check(helper, PathWeaverRuntime.get().started() == started + 1, "the recompute did not go to a worker");
             check(helper, Mobs.route(zombie) == before, "the mob lost its route");
             helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != before,

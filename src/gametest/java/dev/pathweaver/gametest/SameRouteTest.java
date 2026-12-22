@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.Vec3;
 
 /** A worker finds the same route as the server thread, block for block, for every mob in the game. */
 public final class SameRouteTest {
@@ -78,7 +79,7 @@ public final class SameRouteTest {
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             if (!(type.create(helper.getLevel(), EntitySpawnReason.COMMAND) instanceof Mob mob)) continue;
             SearchableNavigation navigation = (SearchableNavigation) mob.getNavigation();
-            if (Eligibility.reasonToStay(navigation.pathweaver$evaluator(), navigation.pathweaver$finder()) != null) continue;
+            if (Eligibility.reasonToStay(mob.getNavigation(), navigation.pathweaver$evaluator(), navigation.pathweaver$finder()) != null) continue;
             BlockPos from = helper.absolutePos(start);
             mob.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
             mob.setOnGround(true);
@@ -108,6 +109,10 @@ public final class SameRouteTest {
         try {
             PreparedSearch search = new PreparedSearch(mob, navigation.pathweaver$evaluator(), VISITED_NODES, 1.0F, question);
             Object[] answer = new Object[1];
+            // The mob moves on before the worker starts. The route has to be the one from where it stood.
+            Vec3 stood = mob.position();
+            mob.setPos(stood.x + 3.0, stood.y + 5.0, stood.z + 2.0);
+            mob.setOnGround(false);
             SearchWorker worker = new SearchWorker(() -> {
                 try {
                     answer[0] = search.search();
@@ -118,6 +123,8 @@ public final class SameRouteTest {
             worker.start();
             worker.join();
             search.release();
+            mob.setPos(stood);
+            mob.setOnGround(true);
             if (answer[0] instanceof RuntimeException failure) throw failure;
             if (answer[0] instanceof Throwable failure) throw new IllegalStateException(failure);
             return (Path) answer[0];

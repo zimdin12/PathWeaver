@@ -42,15 +42,11 @@ public final class EvaluatorCloner {
             ? recipe.constructor.newInstance()
             : recipe.constructor.newInstance(recipe.argument.get(original)));
         for (Field setting : recipe.settings) setting.set(copy, setting.get(original));
-        copy.setCanPassDoors(original.canPassDoors());
-        copy.setCanOpenDoors(original.canOpenDoors());
-        copy.setCanFloat(original.canFloat());
-        copy.setCanWalkOverFences(original.canWalkOverFences());
         return copy;
     }
 
     private static Recipe recipeFor(Class<?> type) throws ReflectiveOperationException {
-        List<Field> fields = fieldsBelowNodeEvaluator(type);
+        List<Field> fields = fieldsOf(type);
         Constructor<?> constructor = null;
         Field argument = null;
         for (Constructor<?> candidate : type.getDeclaredConstructors()) {
@@ -67,9 +63,12 @@ public final class EvaluatorCloner {
         List<Field> settings = new ArrayList<>();
         for (Field field : fields) {
             boolean vanilla = field.getDeclaringClass().getName().startsWith("net.minecraft.");
-            if (vanilla || field.equals(argument)) continue; // vanilla's others are per-search scratch space
+            if (field.equals(argument)) continue;
             boolean plain = field.getType().isPrimitive() || field.getType().isEnum() || field.getType() == String.class;
-            if (!plain || Modifier.isFinal(field.getModifiers())) return null;
+            if (!plain || Modifier.isFinal(field.getModifiers())) {
+                if (vanilla) continue; // its other fields are scratch space for one search
+                return null;
+            }
             field.setAccessible(true);
             settings.add(field);
         }
@@ -78,8 +77,8 @@ public final class EvaluatorCloner {
         return new Recipe(constructor, argument, settings);
     }
 
-    private static List<Field> fieldsBelowNodeEvaluator(Class<?> type) {
-        return Stream.<Class<?>>iterate(type, level -> level != NodeEvaluator.class, Class::getSuperclass)
+    private static List<Field> fieldsOf(Class<?> type) {
+        return Stream.<Class<?>>iterate(type, level -> level != Object.class, Class::getSuperclass)
             .flatMap(level -> Stream.of(level.getDeclaredFields()))
             .filter(field -> !Modifier.isStatic(field.getModifiers())).toList();
     }

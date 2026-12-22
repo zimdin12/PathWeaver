@@ -3,6 +3,10 @@ package dev.pathweaver.search;
 import java.util.Map;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** A thread that runs path searches. The mixins ask it what the search they are inside may see. */
 public final class SearchWorker extends Thread {
@@ -50,6 +54,21 @@ public final class SearchWorker extends Thread {
     void end() {
         searching = false;
         search = null;
+    }
+
+    public static Node start(NodeEvaluator evaluator) {
+        PreparedSearch search = currentSearch();
+        return search == null ? evaluator.getStart() : search.start;
+    }
+
+    public static Vec3 position(Mob mob) {
+        PreparedSearch search = currentSearch();
+        return search == null ? mob.position() : search.position;
+    }
+
+    public static AABB box(Mob mob) {
+        PreparedSearch search = currentSearch();
+        return search == null ? mob.getBoundingBox() : search.box;
     }
 
     public static float stepHeight(Mob mob) {

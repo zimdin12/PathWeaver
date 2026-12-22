@@ -3,7 +3,7 @@ plugins {
 }
 
 // One jar for every supported Minecraft version. -Pmc=26.3 compiles and tests against another one, and the
-// class files come out the same; the release check compares them.
+// class files come out the same, which the build on GitHub checks.
 def v = new Properties()
 file("versions/${mc}.properties").withInputStream { v.load(it) }
 

@@ -263,6 +263,28 @@ class MobSearchesTest {
         assertEquals(A, navigation.route.getTarget(), "the route is still used until then");
     }
 
+    /** Vanilla refuses a mob in the air. The request it accepted before that still counts. */
+    @Test
+    void refusedRequestLeavesTheEarlierOneAlone() {
+        assertTrue(moveTo(A, Kind.MOVE_TO_ENTITY));
+        navigation.inTheAir = true;
+        assertFalse(moveTo(B, Kind.MOVE_TO_ENTITY));
+        Path route = pathTo(A);
+        workerFinds(route);
+        endTick();
+        assertSame(route, navigation.route);
+        assertEquals(List.of(Outcome.USED), outcomes);
+    }
+
+    @Test
+    void speedSetWhileWaitingCounts() {
+        moveTo(A);
+        searches.speedChanged(2.5);
+        workerFinds(pathTo(A));
+        endTick();
+        assertEquals(2.5, navigation.speed);
+    }
+
     @Test
     void refusedSearchStaysVanilla() {
         navigation.refuse = true;
@@ -345,6 +367,7 @@ class MobSearchesTest {
         boolean terrainChanged;
         boolean recomputeSoon;
         boolean inTick;
+        boolean inTheAir;
         Path workerRoute;
         Throwable workerFailure;
         Runnable duringSearch = () -> { };
@@ -352,7 +375,7 @@ class MobSearchesTest {
         Path createPath(BlockPos target) {
             Question question = questionFor(target);
             if (searches.isOpen() && searches.takeOver(question)) return searches.routeMeanwhile();
-            return pathTo(target);
+            return inTheAir ? null : pathTo(target);
         }
 
         @Override public AsyncSearch pathweaver$begin(Kind kind, Question question, double speed, Path route) {
@@ -395,7 +418,7 @@ class MobSearchesTest {
         @Override public MobSearches pathweaver$searches() { return searches; }
         @Override public Path pathweaver$route() { return route; }
         @Override public void pathweaver$setRoute(Path newRoute) { route = newRoute; }
-        @Override public boolean pathweaver$needsNoSearch(Question question) { return false; }
+        @Override public boolean pathweaver$needsNoSearch(Question question) { return inTheAir; }
         @Override public boolean pathweaver$mobIsHere() { return here; }
         @Override public boolean pathweaver$movedFar(AsyncSearch search) { return movedFar; }
         @Override public boolean pathweaver$terrainChanged(AsyncSearch search) { return terrainChanged; }

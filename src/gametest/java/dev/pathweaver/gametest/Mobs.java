@@ -1,5 +1,6 @@
 package dev.pathweaver.gametest;
 
+import dev.pathweaver.PathWeaverRuntime;
 import dev.pathweaver.search.SearchableNavigation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,6 +33,11 @@ final class Mobs {
 
     static void fill(GameTestHelper helper, int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
         for (BlockPos pos : BlockPos.betweenClosed(x1, y1, z1, x2, y2, z2)) helper.setBlock(pos, block);
+    }
+
+    /** Runs code as part of the mob's tick, where its AI would run. */
+    static void asAi(Mob mob, Runnable code) {
+        PathWeaverRuntime.get().tick(mob, code);
     }
 
     /** The route as it is, without telling the navigation that anyone asked. */
