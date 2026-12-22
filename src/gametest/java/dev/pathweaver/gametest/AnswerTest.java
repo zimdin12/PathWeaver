@@ -57,6 +57,8 @@ public final class AnswerTest {
         moveTo(helper, zombie, first);
         check(helper, !navigation.isDone(), "isDone() did not answer");
         navigation.stop();
+        moveTo(helper, zombie, second);
+        navigation.stop();
         check(helper, navigation.isDone() && navigation.getPath() == null, "stop() did not stop");
         helper.runAfterDelay(5, () -> {
             check(helper, Mobs.route(zombie) == null, "a cancelled search still moved the mob");
@@ -97,13 +99,13 @@ public final class AnswerTest {
         Mobs.floor(helper);
         Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
         moveTo(helper, zombie, new BlockPos(6, 2, 6));
-        Path old = zombie.getNavigation().getPath();
         helper.runAfterDelay(30, () -> {
-            check(helper, zombie.getNavigation().getPath() != null, "the first route is gone");
+            Path before = Mobs.route(zombie);
+            check(helper, before != null, "the first route is gone");
             zombie.setOnGround(true);
             zombie.getNavigation().recomputePath();
-            check(helper, !zombie.getNavigation().isDone(), "the mob lost its route");
-            helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != old,
+            check(helper, Mobs.route(zombie) == before, "the mob lost its route");
+            helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != before,
                 "the route was not recomputed"));
         });
     }

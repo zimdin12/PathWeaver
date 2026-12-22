@@ -226,6 +226,7 @@ class MobSearchesTest {
         moveTo(A);
         Path direct = pathTo(B);
         navigation.pathweaver$follow(direct, 1.0);
+        assertFalse(searches.owesAnswer(true), "nobody asks for the replaced request any more");
         workerFinds(pathTo(A));
         endTick();
         assertSame(direct, navigation.route);

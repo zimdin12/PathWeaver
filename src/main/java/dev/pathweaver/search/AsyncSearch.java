@@ -38,7 +38,6 @@ public final class AsyncSearch implements Runnable {
     private final AtomicReference<State> state = new AtomicReference<>(State.QUEUED);
     private Path result;
     private Throwable failure;
-    private boolean released;
 
     public AsyncSearch(MobSearches owner, Kind kind, Question question, double speed, float visitMultiplier, Path route,
                        long tick, long terrainStamp, Vec3 from, Job job, Consumer<AsyncSearch> whenDone) {
@@ -76,10 +75,8 @@ public final class AsyncSearch implements Runnable {
         if (state.compareAndSet(State.QUEUED, State.CANCELLED)) release();
     }
 
-    /** Server thread, when no worker is using the job. */
+    /** Server thread, once: here for a cancelled search, by the runtime for a finished one. */
     public void release() {
-        if (released) return;
-        released = true;
         job.release();
     }
 

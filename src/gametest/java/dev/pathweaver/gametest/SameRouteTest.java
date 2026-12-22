@@ -21,6 +21,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
@@ -55,6 +56,22 @@ public final class SameRouteTest {
         compareEveryMob(helper, new BlockPos(1, 2, 1), 100);
     }
 
+    /** Mods and commands can let mobs step higher than a block, which the search asks the mob's attributes. */
+    @GameTest
+    public void withHigherSteps(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mobs.fill(helper, 3, 2, 0, 3, 3, 7, Blocks.STONE);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 3);
+        zombie.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2.0);
+        SearchableNavigation navigation = (SearchableNavigation) zombie.getNavigation();
+        Question question = new Question(Set.of(helper.absolutePos(new BlockPos(6, 2, 3))), 8, false, 1, 24.0F);
+        Path worker = onWorker(zombie, navigation, question);
+        check(helper, worker != null && worker.canReach(), "the worker found no way over the wall");
+        check(helper, Mobs.describe(navigation.pathweaver$searchNow(question, 1.0F)).equals(Mobs.describe(worker)),
+            "vanilla goes another way");
+        helper.succeed();
+    }
+
     private static void compareEveryMob(GameTestHelper helper, BlockPos start, int leastRoutes) {
         List<String> differences = new ArrayList<>();
         int routes = 0;
@@ -65,9 +82,10 @@ public final class SameRouteTest {
             BlockPos from = helper.absolutePos(start);
             mob.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
             mob.setOnGround(true);
+            navigation.pathweaver$finder().setMaxVisitedNodes(VISITED_NODES);
             for (BlockPos to : List.of(new BlockPos(6, 2, 6), new BlockPos(1, 2, 4), new BlockPos(6, 3, 1))) {
                 Question question = new Question(Set.of(helper.absolutePos(to)), 8, false, 1, 24.0F);
-                Path vanilla = new Reference(mob, navigation).search(question);
+                Path vanilla = navigation.pathweaver$searchNow(question, 1.0F);
                 Map<PathType, Float> costsBefore = new HashMap<>(((MobAccessor) mob).pathweaver$pathCosts());
                 Path worker = onWorker(mob, navigation, question);
                 if (vanilla != null && vanilla.getNodeCount() > 1) routes++;
@@ -84,14 +102,6 @@ public final class SameRouteTest {
         check(helper, routes >= leastRoutes, "only " + routes + " mobs had a route to compare");
         check(helper, differences.isEmpty(), differences.size() + " differences: " + String.join("\n", differences));
         helper.succeed();
-    }
-
-    /** Vanilla's own finder and evaluator, exactly as the navigation holds them. */
-    private record Reference(Mob mob, SearchableNavigation navigation) {
-        Path search(Question question) {
-            navigation.pathweaver$finder().setMaxVisitedNodes(VISITED_NODES);
-            return navigation.pathweaver$searchNow(question, 1.0F);
-        }
     }
 
     static Path onWorker(Mob mob, SearchableNavigation navigation, Question question) {
