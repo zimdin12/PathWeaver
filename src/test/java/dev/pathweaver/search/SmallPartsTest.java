@@ -1,0 +1,150 @@
+package dev.pathweaver.search;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.pathweaver.search.FailureBreaker.Report;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import org.junit.jupiter.api.Test;
+
+class SmallPartsTest {
+    // ---- Copying evaluators ----
+
+    static class WithSetting extends WalkNodeEvaluator {
+        int jump = 1;
+    }
+
+    static class WithCache extends WalkNodeEvaluator {
+        final Map<Object, Object> cache = new HashMap<>();
+    }
+
+    static class WithFixedSetting extends WalkNodeEvaluator {
+        final double reach = Math.random();
+    }
+
+    static class NeedsTwo extends WalkNodeEvaluator {
+        NeedsTwo(int a, int b) { }
+    }
+
+    @Test
+    void settingsComeAlong() throws ReflectiveOperationException {
+        WithSetting original = new WithSetting();
+        original.jump = 7;
+        original.setCanOpenDoors(true);
+        original.setCanPassDoors(false);
+        original.setCanFloat(true);
+        original.setCanWalkOverFences(true);
+        WithSetting copy = (WithSetting) EvaluatorCloner.copyOf(original);
+        assertEquals(7, copy.jump);
+        assertTrue(copy.canOpenDoors() && copy.canFloat() && copy.canWalkOverFences() && !copy.canPassDoors());
+    }
+
+    @Test
+    void whatCannotBeCopiedExactlyIsRefused() {
+        assertFalse(EvaluatorCloner.canCopy(WithCache.class));
+        assertFalse(EvaluatorCloner.canCopy(WithFixedSetting.class));
+        assertFalse(EvaluatorCloner.canCopy(NeedsTwo.class));
+        assertTrue(EvaluatorCloner.canCopy(WalkNodeEvaluator.class));
+        assertTrue(EvaluatorCloner.canCopy(SwimNodeEvaluator.class));
+    }
+
+    // ---- Failure counting ----
+
+    @Test
+    void burstOfErrorsSwitchesOffOnlyThatKind() {
+        FailureBreaker breaker = new FailureBreaker();
+        assertEquals(Report.FIRST, breaker.record(WithSetting.class, 0, 3));
+        assertEquals(Report.NOTHING, breaker.record(WithSetting.class, 1, 3));
+        assertEquals(Report.SWITCHED_OFF, breaker.record(WithSetting.class, 2, 3));
+        assertTrue(breaker.isOff(WithSetting.class));
+        assertFalse(breaker.isOff(WalkNodeEvaluator.class));
+        assertEquals(List.of("WithSetting"), List.copyOf(breaker.off()));
+    }
+
+    @Test
+    void rareErrorsDoNotAddUp() {
+        FailureBreaker breaker = new FailureBreaker();
+        for (int i = 0; i < 10; i++) breaker.record(WithSetting.class, i * (FailureBreaker.WINDOW_TICKS + 1L), 3);
+        assertFalse(breaker.isOff(WithSetting.class));
+        for (int i = 0; i < 10; i++) breaker.record(WithCache.class, i, 0);
+        assertFalse(breaker.isOff(WithCache.class), "0 never switches off");
+    }
+
+    @Test
+    void modsAreNamedFromTheStackTrace() {
+        RuntimeException failure = new RuntimeException("outer", new IllegalStateException("inner"));
+        failure.setStackTrace(new StackTraceElement[] {
+            new StackTraceElement("net.minecraft.world.Thing", "handler$zza000$somemod$hook", "Thing.java", 1)});
+        failure.getCause().setStackTrace(new StackTraceElement[] {
+            new StackTraceElement("com.example.othermod.Rules", "check", "Rules.java", 1)});
+        assertEquals(List.of("somemod", "othermod"),
+            FailureBreaker.suspects(failure, Set.of("minecraft", "pathweaver", "somemod", "othermod", "absent")));
+    }
+
+    // ---- Terrain ----
+
+    @Test
+    void onlyLaterChangesAlongTheRouteCount() {
+        TerrainClock clock = new TerrainClock();
+        Path route = new Path(List.of(new Node(0, 64, 0), new Node(20, 64, 0)), BlockPos.ZERO, true);
+        clock.blockChanged(1, 18, 70, 3);
+        long start = clock.stamp();
+        assertFalse(clock.changedAlong(1, route, start), "a change before the search is already in it");
+        clock.blockChanged(1, 100, 64, 0);
+        clock.blockChanged(2, 18, 70, 3);
+        assertFalse(clock.changedAlong(1, route, start), "elsewhere, or in another world");
+        clock.blockChanged(1, 18, 70, 3);
+        assertTrue(clock.changedAlong(1, route, start));
+    }
+
+    // ---- Keeping a route ----
+
+    @Test
+    void routeIsKeptOnlyWithinTheSetting() {
+        Path route = new Path(List.of(new Node(0, 0, 0), new Node(5, 0, 0)), new BlockPos(5, 0, 0), true);
+        Question moved = new Question(Set.of(new BlockPos(6, 0, 0)), 8, false, 1, 32F);
+        assertNull(RouteReuse.stillFits(moved, route, 1, 0), "off unless asked for");
+        assertEquals(new BlockPos(6, 0, 0), RouteReuse.stillFits(moved, route, 1, 1));
+        assertNull(RouteReuse.stillFits(new Question(Set.of(new BlockPos(7, 0, 0)), 8, false, 1, 32F), route, 1, 1));
+        assertNull(RouteReuse.stillFits(moved, route, 0, 1), "found for another reach");
+        assertNull(RouteReuse.stillFits(moved, new Path(List.of(new Node(5, 0, 0)), new BlockPos(5, 0, 0), false), 1, 1),
+            "a route that falls short is not worth keeping");
+    }
+
+    // ---- Workers ----
+
+    @Test
+    void poolIsFullAtItsLimitAndFreesUp() throws InterruptedException {
+        WorkerPool pool = new WorkerPool(1, 2);
+        CountDownLatch hold = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(3);
+        Runnable task = () -> {
+            try {
+                hold.await();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+            done.countDown();
+        };
+        pool.submit(task);
+        assertTrue(pool.hasRoom());
+        pool.submit(task);
+        assertFalse(pool.hasRoom());
+        hold.countDown();
+        while (pool.busy() > 0) Thread.onSpinWait();
+        assertTrue(pool.hasRoom());
+        pool.stop();
+        assertEquals(1, done.getCount());
+    }
+}

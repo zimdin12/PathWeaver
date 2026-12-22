@@ -1,323 +1,96 @@
 package dev.pathweaver.config;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
-
 class ConfigFileTest {
-    @TempDir Path tempDir;
+    @TempDir Path folder;
+    private Path path;
 
-    @Test void migratesLegacyTrueFalseToEnabled() throws Exception { assertLegacy(true, false, true); }
-    @Test void migratesLegacyFalseFalseToDisabled() throws Exception { assertLegacy(false, false, false); }
-    @Test void migratesLegacyTrueTrueToDisabled() throws Exception { assertLegacy(true, true, false); }
-    @Test void migratesLegacyFalseTrueToDisabled() throws Exception { assertLegacy(false, true, false); }
-
-    @Test void missingLegacyPanicUsesHistoricalFalseDefault() throws Exception {
-        assertMigrates("{\"asyncEnabled\":false}", false);
+    @BeforeEach
+    void setUp() {
+        path = folder.resolve("config/pathweaver.json");
     }
 
-    @Test void missingLegacyAsyncUsesHistoricalTrueDefault() throws Exception {
-        assertMigrates("{\"syncFallbackOnly\":true}", false);
-    }
-
-    @Test void missingBothLegacyKeysUsesHistoricalEnabledDefaults() throws Exception {
-        assertMigrates("{\"poolThreads\":3}", true);
-    }
-
-    @Test void v2ReloadIsIdempotent() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, """
-            {"configVersion":2,"enabled":false,"poolThreads":3,"maxInFlight":17}
-            """);
-        ConfigFile serializer = new ConfigFile(path);
-        PathWeaverConfig first = serializer.deserialize();
-        serializer.serialize(first);
-        String once = Files.readString(path);
-        PathWeaverConfig second = serializer.deserialize();
-        serializer.serialize(second);
-        assertEquals(once, Files.readString(path));
-        assertFalse(second.enabled);
-        assertEquals(PathWeaverConfig.CURRENT_CONFIG_VERSION, second.configVersion);
-    }
-
-    @Test void migratedSaveRemovesLegacyKeysAndWritesV2() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, "{\"asyncEnabled\":true,\"syncFallbackOnly\":false}");
-        ConfigFile serializer = new ConfigFile(path);
-        serializer.serialize(serializer.deserialize());
-        JsonObject saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
-        assertEquals(PathWeaverConfig.CURRENT_CONFIG_VERSION,
-            saved.get("configVersion").getAsInt());
-        assertTrue(saved.get("enabled").getAsBoolean());
-        assertFalse(saved.has("asyncEnabled"));
-        assertFalse(saved.has("syncFallbackOnly"));
-    }
-
-    @Test void migrationPreservesSubordinateValuesThenClampsInvalidNumbers() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, """
-            {"asyncEnabled":true,"syncFallbackOnly":false,
-             "allowModdedMobAsync":true,"repathElisionEnabled":false,
-             "poolThreads":999,"maxInFlight":0,"repathToleranceBlocks":7,
-             "stalenessMoveThreshold":5.5,"maxResultAgeTicks":77}
-            """);
-        PathWeaverConfig c = new ConfigFile(path).deserialize();
-        assertTrue(c.enabled);
-        assertTrue(c.allowModdedMobAsync);
-        assertEquals(PathWeaverConfig.MAX_POOL_THREADS, c.poolThreads);
-        assertEquals(1, c.maxInFlight);
-        assertEquals(7, c.repathToleranceBlocks);
-        assertEquals(5.5, c.stalenessMoveThreshold);
-        assertEquals(77, c.maxResultAgeTicks);
-    }
-
-    // The malformed-file case moved to ConfigLoadTest, which owns the "was this load a failure"
-    // question now that Cloth no longer answers it by substituting defaults in silence.
-
-
-    /**
-     * The whole point of the version 3 bump. Without it the new default reaches nobody who has ever
-     * opened the settings screen, because a saved config wins over a field initializer and Cloth
-     * writes every field, so every file on disk carries a repathToleranceBlocks.
-     */
-    @Test void aStoredZeroRepathToleranceBecomesTheOneThatShips() throws Exception {
-        Path path = configPath();
-        Files.writeString(path,
-            "{\"configVersion\":2,\"enabled\":true,\"repathToleranceBlocks\":0}");
-        PathWeaverConfig migrated = new ConfigFile(path).deserialize();
-        assertEquals(1, migrated.repathToleranceBlocks);
-        assertEquals(PathWeaverConfig.CURRENT_CONFIG_VERSION, migrated.configVersion);
-    }
-
-    /**
-     * A value the default never wrote is a real choice and must survive. This is the assertion that
-     * stops the migration from becoming "overwrite whatever is there".
-     */
-    @Test void anyOtherStoredToleranceIsLeftExactlyAlone() throws Exception {
-        for (int stored : new int[] {1, 2, 7, 64}) {
-            Path path = configPath();
-            Files.writeString(path, "{\"configVersion\":2,\"enabled\":true,"
-                + "\"repathToleranceBlocks\":" + stored + "}");
-            assertEquals(stored,
-                new ConfigFile(path).deserialize().repathToleranceBlocks,
-                "a deliberate tolerance of " + stored + " was overwritten");
-        }
-    }
-
-    /**
-     * Migrating once must not become migrating forever. A file already at 3 records a chosen 0, so
-     * re-reading it has to leave it at 0 or the setting becomes unreachable.
-     */
-    @Test void aZeroDeliberatelySavedAtTheCurrentVersionSurvivesReload() throws Exception {
-        Path path = configPath();
-        Files.writeString(path,
-            "{\"configVersion\":" + PathWeaverConfig.CURRENT_CONFIG_VERSION
-                + ",\"enabled\":true,\"repathToleranceBlocks\":0}");
-        assertEquals(0, new ConfigFile(path).deserialize().repathToleranceBlocks);
-    }
-
-    /** A legacy file that never had the key must not have one invented for it. */
-    @Test void anAbsentToleranceIsNotMigratedButTakesTheNewDefault() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, "{\"configVersion\":2,\"enabled\":true}");
-        assertEquals(1, new ConfigFile(path).deserialize().repathToleranceBlocks);
-    }
-
-    @Test void futureSchemaFailsClosedRatherThanGuessing() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, "{\"configVersion\":"
-            + (PathWeaverConfig.CURRENT_CONFIG_VERSION + 1) + ",\"enabled\":true}");
-        assertThrows(ConfigFile.ConfigIoException.class,
-            () -> new ConfigFile(path).deserialize());
-    }
-
-    @Test void ambiguousMixedSchemaFailsClosedWithoutOverwritingSource() throws Exception {
-        Path path = configPath();
-        String mixed = "{\"configVersion\":2,\"enabled\":true,\"syncFallbackOnly\":true}";
-        Files.writeString(path, mixed);
-        assertThrows(ConfigFile.ConfigIoException.class,
-            () -> new ConfigFile(path).deserialize());
-        assertEquals(mixed, Files.readString(path));
-    }
-
-    @Test void malformedSubordinateCannotBeCoercedIntoUnsafeEnablement() throws Exception {
-        Path path = configPath();
-        String malformed = "{\"configVersion\":2,\"enabled\":true,"
-            + "\"allowModdedMobAsync\":\"true\"}";
-        Files.writeString(path, malformed);
-        assertThrows(ConfigFile.ConfigIoException.class,
-            () -> new ConfigFile(path).deserialize());
-        assertEquals(malformed, Files.readString(path));
-    }
-
-    @Test void retiredOverrideTrueBecomesTheAllTier() throws Exception {
-        assertTier("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":true}",
-            CompatibilityTier.UNSAFE);
-    }
-
-    /**
-     * {@code overrideCompatibilityScan=false} is the one stored value that is an explicit refusal of
-     * what the shipped default now does, so it must resolve to a literal and never to the default.
-     *
-     * <p>This test used to assert against {@code new PathWeaverConfig().compatibilityTier} — the same
-     * expression the production code used — so it compared the code to itself and could not fail for
-     * any default. It passed unchanged through the 0.5.0 flip while certifying that a config saying
-     * "do not bypass the compatibility scan" now migrates to the tier that bypasses everything.
-     * That is why every expectation in {@link #everyLegacyConfigShapeResolvesToALiteralTier()} is a
-     * literal.
-     */
-    @Test void retiredOverrideFalseBecomesAudited() throws Exception {
-        assertTier("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":false}",
-            CompatibilityTier.AUDITED);
-    }
-
-    /** An operator who already chose a tier must not have it rewritten by a stale legacy key. */
-    @Test void anExplicitTierWinsOverTheRetiredOverride() throws Exception {
-        assertTier("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":true,"
-            + "\"compatibilityTier\":\"AUDITED\"}", CompatibilityTier.AUDITED);
-    }
-
-    @Test void absentTierTakesTheShippedDefault() throws Exception {
-        // Literal, not new PathWeaverConfig().compatibilityTier. Asserting against the same
-        // expression the production code uses is what let the overrideCompatibilityScan bug ship,
-        // and this sibling still had the shape after that one was fixed.
-        assertTier("{\"configVersion\":2,\"enabled\":true}", CompatibilityTier.UNSAFE);
-    }
-
-    /**
-     * The upgrade hazard created by shipping {@code UNSAFE} as the default.
-     *
-     * <p>This test used to assert the opposite property — that an absent tier could never resolve to
-     * the tier that disables every check — which was true while the default was {@code AUDITED} and
-     * is deliberately no longer true. Deleting it outright would have dropped the part that still
-     * matters, and it matters more now than it did: an operator who read the warnings and chose
-     * checking must keep it. If a default change ever rewrites an explicit tier, this is the failure
-     * nobody would notice, because a widened install looks exactly like a working one.
-     */
-    @Test void anExplicitAuditedTierSurvivesTheDefaultBeingWider() throws Exception {
-        assertNotSame(CompatibilityTier.AUDITED, new PathWeaverConfig().compatibilityTier,
-            "this test is only meaningful while the shipped default is wider than AUDITED");
-        assertTier("{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"AUDITED\"}",
-            CompatibilityTier.AUDITED);
-    }
-
-    /**
-     * Every config shape the serializer accepts, each pinned to a literal tier.
-     *
-     * <p>The invariant is not "an explicit AUDITED survives" — that is one instance of it. It is
-     * that <em>no</em> migration path may resolve through the shipped default, because a default is
-     * exactly the thing that changes underneath a migration written years earlier. Two separate
-     * defects shipped in 0.5.0 for want of this table: a migration that deferred to the default, and
-     * a test that asserted the default against itself. Both were invisible precisely because they
-     * agreed with each other.
-     *
-     * <p>Adding a legacy shape here is cheap. Discovering one was mis-migrated is not: the operator
-     * cannot see it, because a widened install behaves exactly like a working one.
-     */
-    @Test void everyLegacyConfigShapeResolvesToALiteralTier() throws Exception {
-        record Shape(String json, CompatibilityTier expected, String why) {}
-        List<Shape> shapes = List.of(
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":true}",
-                CompatibilityTier.UNSAFE, "an explicit bypass stays a bypass"),
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":false}",
-                CompatibilityTier.AUDITED, "an explicit refusal to bypass must never become a bypass"),
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":true,"
-                + "\"compatibilityTier\":\"AUDITED\"}",
-                CompatibilityTier.AUDITED, "an explicit tier outranks the retired key"),
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"ALL\"}",
-                CompatibilityTier.UNSAFE, "ALL was renamed, not retired"),
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"STRICT\"}",
-                CompatibilityTier.AUDITED, "STRICT was inert on every real pack; AUDITED is the "
-                + "nearest tier that still checks"),
-            new Shape("{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"UNSAFE\"}",
-                CompatibilityTier.UNSAFE, "an explicit UNSAFE is kept"),
-            new Shape("{\"configVersion\":2,\"enabled\":true}",
-                CompatibilityTier.UNSAFE, "an absent tier takes the shipped default, stated as a literal"));
-
-        for (Shape shape : shapes) {
-            assertTier(shape.json(), shape.expected());
-        }
-    }
-
-    /**
-     * The tier was renamed because "ALL" claimed a completeness it never had. Rejecting the old
-     * spelling would fail closed on upgrade, switching the mod off for the operators who had opted
-     * furthest in -- the opposite of what they asked for.
-     */
-    @Test void theRetiredAllSpellingMigratesToUnsafeRatherThanFailingClosed() throws Exception {
-        assertTier("{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"ALL\"}",
-            CompatibilityTier.UNSAFE);
-    }
-
-    /** An unreadable tier must fail closed, not silently fall back to a permissive value. */
-    @Test void unknownTierFailsClosedInsteadOfGuessing() throws Exception {
-        Path path = configPath();
-        Files.writeString(path,
-            "{\"configVersion\":2,\"enabled\":true,\"compatibilityTier\":\"EVERYTHING\"}");
-        assertThrows(Exception.class, () -> new ConfigFile(path).deserialize());
-    }
-
-    @Test void migratedTierSurvivesASaveReloadRoundTrip() throws Exception {
-        Path path = configPath();
-        Files.writeString(path,
-            "{\"configVersion\":2,\"enabled\":true,\"overrideCompatibilityScan\":true}");
-        ConfigFile serializer = new ConfigFile(path);
-        PathWeaverConfig migrated = serializer.deserialize();
-        serializer.serialize(migrated);
-        String saved = Files.readString(path);
-        assertFalse(saved.contains("overrideCompatibilityScan"), saved);
-        assertEquals(CompatibilityTier.UNSAFE,
-            new ConfigFile(path).deserialize().compatibilityTier);
-    }
-
-    private void assertTier(String json, CompatibilityTier expected) throws Exception {
-        Path path = configPath();
+    private PathWeaverConfig load(String json) throws IOException {
+        Files.createDirectories(path.getParent());
         Files.writeString(path, json);
-        assertEquals(expected, new ConfigFile(path).deserialize().compatibilityTier,
-            json);
+        return new ConfigFile(path).load();
     }
 
-    private void assertLegacy(boolean async, boolean panic, boolean expected) throws Exception {
-        assertMigrates("{\"asyncEnabled\":" + async + ",\"syncFallbackOnly\":" + panic + "}", expected);
-    }
-
-    private void assertMigrates(String json, boolean expected) throws Exception {
-        Path path = configPath();
-        Files.writeString(path, json);
-        PathWeaverConfig c = new ConfigFile(path).deserialize();
-        assertEquals(expected, c.enabled, json);
-        // Derived, not the literal it used to be. Eight tests pinned "2" by hand and every one of
-        // them had to be edited by the version-3 bump, which is a list you must remember to update:
-        // a defect with a delay on it. What these prove is that a migrated config lands on the
-        // CURRENT schema, whichever that is.
-        assertEquals(PathWeaverConfig.CURRENT_CONFIG_VERSION, c.configVersion, json);
-    }
-
-    private Path configPath() throws Exception {
-        Files.createDirectories(tempDir);
-        return tempDir.resolve("pathweaver.json");
-    }
-
-    /**
-     * List CONTENTS, which the per-field type walk does not reach: it checks that trustedMods is an
-     * array, and this checks what is allowed inside one. The wrong-type case for the field itself,
-     * including the {@code null} that reached the settings screen, lives in
-     * {@code StrictFieldTypeCoverageTest} along with every other setting.
-     */
     @Test
-    void aTrustedModsListOfNonStringsIsRejected() throws Exception {
-        Path path = configPath();
-        Files.writeString(path, """
-            {"configVersion":2,"enabled":true,"trustedMods":[1,2]}
-            """);
-        ConfigFile serializer = new ConfigFile(path);
-        assertThrows(Exception.class, serializer::deserialize);
+    void firstStartWritesTheDefaults() throws IOException {
+        assertTrue(new ConfigFile(path).load().enabled);
+        assertTrue(Files.readString(path).contains("\"enabled\": true"));
+    }
+
+    @Test
+    void fileFrom09IsBroughtUpToDate() throws IOException {
+        PathWeaverConfig config = load("""
+            {"enabled": true, "configVersion": 3, "allowModdedMobAsync": true, "compatibilityTier": "UNSAFE",
+             "trustedMods": [], "poolThreads": 30, "maxInFlight": 2560, "brainSinkAsync": false,
+             "repathToleranceBlocks": 1, "stalenessMoveThreshold": 4.0, "resultCacheMode": "SHADOW"}""");
+        assertTrue(config.enabled);
+        assertFalse(config.villagerBrains);
+        assertEquals(30, config.poolThreads);
+        assertEquals(2560, config.maxInFlight);
+        assertEquals(0, config.repathToleranceBlocks);
+        String written = Files.readString(path);
+        assertFalse(written.contains("compatibilityTier"));
+        assertTrue(written.contains("\"villagerBrains\": false"));
+        assertTrue(written.contains("\"configVersion\": 4"));
+    }
+
+    @Test
+    void repathSettingSomeoneChoseIsKept() throws IOException {
+        assertEquals(3, load("{\"enabled\": true, \"configVersion\": 3, \"compatibilityTier\": \"UNSAFE\", "
+            + "\"repathToleranceBlocks\": 3}").repathToleranceBlocks);
+        assertEquals(1, load("{\"enabled\": true, \"configVersion\": 4, \"repathToleranceBlocks\": 1}").repathToleranceBlocks);
+    }
+
+    /** Every way older versions had of saying "only run next to mods that were checked". */
+    @Test
+    void whoAskedForCheckingIsSwitchedOff() throws IOException {
+        assertFalse(load("{\"enabled\": true, \"configVersion\": 3, \"compatibilityTier\": \"AUDITED\"}").enabled);
+        assertTrue(Files.readString(path).contains("\"enabled\": false"), "and stays off");
+        assertFalse(load("{\"enabled\": true, \"configVersion\": 2, \"compatibilityTier\": \"STRICT\"}").enabled);
+        assertFalse(load("{\"enabled\": true, \"configVersion\": 2, \"overrideCompatibilityScan\": false}").enabled);
+        assertFalse(load("{\"asyncEnabled\": true}").enabled);
+        assertTrue(load("{\"enabled\": true, \"configVersion\": 2, \"compatibilityTier\": \"ALL\"}").enabled);
+        assertTrue(load("{\"enabled\": true, \"configVersion\": 2, \"overrideCompatibilityScan\": true}").enabled);
+        assertTrue(load("{\"enabled\": true, \"configVersion\": 3}").enabled, "no tier meant the default");
+    }
+
+    @Test
+    void offStaysOff() throws IOException {
+        assertFalse(load("{\"enabled\": false, \"configVersion\": 3, \"compatibilityTier\": \"UNSAFE\"}").enabled);
+        assertFalse(load("{\"syncFallbackOnly\": true, \"compatibilityTier\": \"UNSAFE\"}").enabled);
+    }
+
+    @Test
+    void unreadableFileSwitchesOffAndIsLeftAlone() throws IOException {
+        for (String broken : new String[] {"{\"enabled\": tru", "[]", "{\"configVersion\": \"x\"}",
+            "{\"configVersion\": 4, \"poolThreads\": \"many\"}", "{\"configVersion\": 4, \"poolThreads\": {}}", ""}) {
+            assertFalse(load(broken).enabled, broken);
+            assertEquals(broken, Files.readString(path));
+        }
+    }
+
+    @Test
+    void sillyNumbersAreBroughtIntoRange() throws IOException {
+        PathWeaverConfig config = load("{\"configVersion\": 4, \"poolThreads\": -5, \"maxInFlight\": 0, "
+            + "\"workerFailureLimit\": 99999}");
+        assertEquals(0, config.poolThreads);
+        assertEquals(1, config.maxInFlight);
+        assertEquals(1000, config.workerFailureLimit);
+        assertTrue(config.workerThreads() >= 2);
     }
 }

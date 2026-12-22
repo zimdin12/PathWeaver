@@ -1,0 +1,89 @@
+package dev.pathweaver.gametest;
+
+import static dev.pathweaver.gametest.Mobs.check;
+
+import dev.pathweaver.PathWeaverRuntime;
+import dev.pathweaver.search.NeedsServerThread;
+import dev.pathweaver.search.Outcome;
+import dev.pathweaver.search.Question;
+import dev.pathweaver.search.SearchableNavigation;
+import dev.pathweaver.search.SearchWorker;
+import java.lang.reflect.Field;
+import java.util.Set;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+
+/** When a worker cannot do a search, the mob still gets its route. */
+public final class FailureTest {
+    /** Another mod's movement rules, which break away from the server thread. */
+    public static final class BreaksOnWorkers extends WalkNodeEvaluator {
+        @Override
+        public Node getStart() {
+            if (SearchWorker.isSearching()) throw new IllegalStateException("not on this thread");
+            return super.getStart();
+        }
+    }
+
+    @GameTest
+    public void errorOnAWorkerFallsBack(GameTestHelper helper) throws ReflectiveOperationException {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
+        PathNavigation navigation = zombie.getNavigation();
+        WalkNodeEvaluator broken = new BreaksOnWorkers();
+        broken.setCanFloat(true);
+        set(navigation, "nodeEvaluator", broken);
+        set(navigation, "pathFinder", new PathFinder(broken, 256));
+        PathWeaverRuntime runtime = PathWeaverRuntime.get();
+        long failed = runtime.ended(Outcome.FAILED);
+        BlockPos target = helper.absolutePos(new BlockPos(6, 2, 6));
+        int[] asked = {0};
+        helper.succeedWhen(() -> {
+            if (asked[0] > 0) check(helper, Mobs.route(zombie) != null, "the mob got no route");
+            if (asked[0]++ < 5) {
+                navigation.stop();
+                zombie.setOnGround(true);
+                navigation.moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
+            }
+            check(helper, asked[0] > 5, "still asking");
+            check(helper, runtime.isOff(BreaksOnWorkers.class), "the broken kind was not switched off");
+            check(helper, runtime.ended(Outcome.FAILED) == failed + 3, "expected 3 failures before switching off");
+            check(helper, !runtime.isOff(WalkNodeEvaluator.class), "vanilla walking was switched off with it");
+        });
+    }
+
+    /** A block rule that looks at the world may only be asked on the server thread. */
+    @GameTest
+    public void worldDependentRuleGoesBackToTheServerThread(GameTestHelper helper) {
+        Mobs.floor(helper);
+        helper.setBlock(3, 2, 3, Blocks.LODESTONE);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 3);
+        BlockPos target = helper.absolutePos(new BlockPos(6, 2, 3));
+        boolean refused = false;
+        try {
+            SameRouteTest.onWorker(zombie, (SearchableNavigation) zombie.getNavigation(),
+                new Question(Set.of(target), 8, false, 1, 24.0F));
+        } catch (NeedsServerThread expected) {
+            refused = true;
+        }
+        check(helper, refused, "the rule was asked on a worker");
+        zombie.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
+        helper.succeedWhen(() -> {
+            Path route = Mobs.route(zombie);
+            check(helper, route != null && route.canReach(), "no route yet");
+        });
+    }
+
+    private static void set(PathNavigation navigation, String field, Object value) throws ReflectiveOperationException {
+        Field target = PathNavigation.class.getDeclaredField(field);
+        target.setAccessible(true);
+        target.set(navigation, value);
+    }
+}

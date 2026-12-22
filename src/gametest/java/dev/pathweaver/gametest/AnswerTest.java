@@ -1,0 +1,149 @@
+package dev.pathweaver.gametest;
+
+import static dev.pathweaver.gametest.Mobs.check;
+
+import dev.pathweaver.PathWeaverRuntime;
+import dev.pathweaver.search.Outcome;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
+
+/** Mobs in a running world get the route they asked for, when their AI looks for it. */
+public final class AnswerTest {
+    private static boolean moveTo(GameTestHelper helper, Mob mob, BlockPos target) {
+        BlockPos to = helper.absolutePos(target);
+        return mob.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.25);
+    }
+
+    private static boolean reaches(Path route, GameTestHelper helper, BlockPos target) {
+        return route != null && route.canReach()
+            && route.getEndNode().asBlockPos().distManhattan(helper.absolutePos(target)) <= 1;
+    }
+
+    /** The search reaches a worker, and the route is there a tick later without anyone asking. */
+    @GameTest
+    public void routeArrivesFromAWorker(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
+        BlockPos target = new BlockPos(6, 2, 6);
+        long before = PathWeaverRuntime.get().started();
+        check(helper, moveTo(helper, zombie, target), "the move was refused");
+        check(helper, PathWeaverRuntime.get().started() == before + 1, "the search did not go to a worker");
+        helper.succeedWhen(() -> check(helper, reaches(Mobs.route(zombie), helper, target), "no route yet"));
+    }
+
+    /** AI that asks for a route and looks at it in the next line, as a bee flying home does. */
+    @GameTest
+    public void routeIsThereWhenAskedAtOnce(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
+        PathNavigation navigation = zombie.getNavigation();
+        BlockPos first = new BlockPos(6, 2, 6);
+        BlockPos second = new BlockPos(6, 2, 1);
+        moveTo(helper, zombie, first);
+        check(helper, reaches(navigation.getPath(), helper, first), "getPath() did not answer");
+        // Now with a route already in place, which must not be mistaken for the new one.
+        moveTo(helper, zombie, second);
+        check(helper, reaches(navigation.getPath(), helper, second), "getPath() gave the old route");
+        navigation.stop();
+        moveTo(helper, zombie, first);
+        check(helper, !navigation.isDone(), "isDone() did not answer");
+        navigation.stop();
+        check(helper, navigation.isDone() && navigation.getPath() == null, "stop() did not stop");
+        helper.runAfterDelay(5, () -> {
+            check(helper, Mobs.route(zombie) == null, "a cancelled search still moved the mob");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void spiderChases(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob spider = Mobs.still(helper, "spider", 1, 2, 1);
+        Mob prey = Mobs.still(helper, "pig", 6, 2, 6);
+        long before = PathWeaverRuntime.get().started();
+        check(helper, spider.getNavigation().moveTo(prey, 1.0), "the chase was refused");
+        check(helper, PathWeaverRuntime.get().started() == before + 1, "the search did not go to a worker");
+        helper.succeedWhen(() -> check(helper, reaches(Mobs.route(spider), helper, new BlockPos(6, 2, 6)), "no route yet"));
+    }
+
+    /** A wall goes up right after the search starts. Vanilla's route would already have been recomputed. */
+    @GameTest
+    public void newWallIsNoticed(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 3);
+        moveTo(helper, zombie, new BlockPos(6, 2, 3));
+        Mobs.fill(helper, 3, 2, 0, 3, 4, 6, Blocks.STONE);
+        helper.succeedWhen(() -> {
+            Path route = Mobs.route(zombie);
+            check(helper, route != null && route.canReach(), "no route yet");
+            for (int i = 0; i < route.getNodeCount(); i++) {
+                check(helper, zombie.level().getBlockState(route.getNodePos(i)).isAir(), "the route runs into the wall");
+            }
+        });
+    }
+
+    /** While a recompute is out, the mob keeps the route it has. */
+    @GameTest(maxTicks = 100)
+    public void recomputeKeepsTheOldRouteMeanwhile(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
+        moveTo(helper, zombie, new BlockPos(6, 2, 6));
+        Path old = zombie.getNavigation().getPath();
+        helper.runAfterDelay(30, () -> {
+            check(helper, zombie.getNavigation().getPath() != null, "the first route is gone");
+            zombie.setOnGround(true);
+            zombie.getNavigation().recomputePath();
+            check(helper, !zombie.getNavigation().isDone(), "the mob lost its route");
+            helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != old,
+                "the route was not recomputed"));
+        });
+    }
+
+    /** The reported bug: a bee going home forgot its hive when the route was not there at once. */
+    @GameTest(maxTicks = 400)
+    public void beeKeepsItsHive(GameTestHelper helper) {
+        BlockPos hive = new BlockPos(6, 3, 3);
+        helper.setBlock(hive, Blocks.BEEHIVE);
+        Bee bee = helper.spawn(Mobs.<Bee>type("bee"), new BlockPos(1, 3, 3));
+        bee.setHivePos(helper.absolutePos(hive));
+        bee.setStayOutOfHiveCountdown(0);
+        try {
+            var nectar = Bee.class.getDeclaredMethod("setHasNectar", boolean.class);
+            nectar.setAccessible(true);
+            nectar.invoke(bee, true);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+        helper.onEachTick(() -> check(helper, bee.isRemoved() || !bee.getBlacklistedHives().contains(helper.absolutePos(hive)),
+            "the bee gave up on its hive"));
+        helper.succeedWhen(() -> check(helper, bee.isRemoved(), "the bee is not home yet"));
+    }
+
+    /** Villagers walk to the place their brain picked, on a route from a worker. */
+    @GameTest(maxTicks = 300)
+    public void villagerWalks(GameTestHelper helper) {
+        Mobs.floor(helper);
+        Mobs.fill(helper, 3, 2, 1, 3, 3, 7, Blocks.STONE);
+        Villager villager = helper.spawn(Mobs.<Villager>type("villager"), new BlockPos(1, 2, 6));
+        BlockPos target = helper.absolutePos(new BlockPos(6, 2, 6));
+        long before = PathWeaverRuntime.get().ended(Outcome.HANDED_TO_BRAIN);
+        helper.onEachTick(() -> {
+            if (!villager.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+                villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 0.6F, 1));
+            }
+        });
+        helper.succeedWhen(() -> {
+            check(helper, villager.blockPosition().distManhattan(target) <= 1, "the villager is not there yet");
+            check(helper, PathWeaverRuntime.get().ended(Outcome.HANDED_TO_BRAIN) > before, "no route came from a worker");
+        });
+    }
+}
