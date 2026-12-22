@@ -10,7 +10,8 @@
       "dev.pathweaver.gametest.SameRouteTest",
       "dev.pathweaver.gametest.AnswerTest",
       "dev.pathweaver.gametest.FailureTest",
-      "dev.pathweaver.gametest.UnloadTest"
+      "dev.pathweaver.gametest.UnloadTest",
+      "dev.pathweaver.gametest.ArrivalTest"
     ],
     "fabric-client-gametest": ["dev.pathweaver.gametest.ClientTest"]
   },

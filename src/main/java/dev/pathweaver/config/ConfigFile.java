@@ -39,7 +39,7 @@ public final class ConfigFile {
             if (old) migrate(json);
             PathWeaverConfig config = GSON.fromJson(json, PathWeaverConfig.class).copy();
             if (old) {
-                Files.copy(path, path.resolveSibling("pathweaver.json.old"), StandardCopyOption.REPLACE_EXISTING);
+                keepOldFile();
                 save(config);
             }
             return config;
@@ -49,6 +49,14 @@ public final class ConfigFile {
             PathWeaverConfig off = new PathWeaverConfig();
             off.enabled = false;
             return off;
+        }
+    }
+
+    private void keepOldFile() {
+        try {
+            Files.copy(path, path.resolveSibling("pathweaver.json.old"), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException failure) {
+            PathWeaver.LOG.warn("PathWeaver could not keep a copy of the old settings file.", failure);
         }
     }
 

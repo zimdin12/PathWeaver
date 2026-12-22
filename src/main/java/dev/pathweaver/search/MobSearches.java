@@ -205,7 +205,8 @@ public final class MobSearches {
     }
 
     public void speedChanged(double speed) {
-        if (pending != null) pending.speed = speed;
+        // The mob's own controls set the speed of the step it takes now: a rabbit's is 0 between two hops.
+        if (pending != null && !navigation.pathweaver$isSteering()) pending.speed = speed;
     }
 
     /** Someone gave the navigation a route directly, so nobody waits for the search any more. */

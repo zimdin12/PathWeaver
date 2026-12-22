@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
@@ -59,6 +60,40 @@ class SmallPartsTest {
         assertFalse(EvaluatorCloner.canCopy(NeedsTwo.class));
         assertTrue(EvaluatorCloner.canCopy(WalkNodeEvaluator.class));
         assertTrue(EvaluatorCloner.canCopy(SwimNodeEvaluator.class));
+    }
+
+    // ---- Navigations from mods ----
+
+    static class NotInstalled { }
+
+    abstract static class MentionsAnotherMod extends PathNavigation {
+        MentionsAnotherMod() {
+            super(null, null);
+        }
+
+        abstract void use(NotInstalled other);
+    }
+
+    /** Asking such a class for its methods fails, which must not reach the mob's tick. */
+    @Test
+    void navigationThatMentionsAMissingModStaysVanilla() throws Exception {
+        String name = MentionsAnotherMod.class.getName();
+        ClassLoader here = getClass().getClassLoader();
+        byte[] code;
+        try (var in = here.getResourceAsStream(name.replace('.', '/') + ".class")) {
+            code = in.readAllBytes();
+        }
+        Class<?> type = new ClassLoader(here) {
+            @Override
+            protected Class<?> loadClass(String wanted, boolean resolve) throws ClassNotFoundException {
+                if (wanted.equals(NotInstalled.class.getName())) throw new ClassNotFoundException(wanted);
+                if (!wanted.equals(name)) return super.loadClass(wanted, resolve);
+                Class<?> loaded = findLoadedClass(wanted);
+                return loaded != null ? loaded : defineClass(wanted, code, 0, code.length);
+            }
+        }.loadClass(name);
+        assertTrue(Eligibility.changesRoutes(type));
+        assertFalse(Eligibility.changesRoutes(MentionsAnotherMod.class));
     }
 
     // ---- Failure counting ----

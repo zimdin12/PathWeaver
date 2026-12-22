@@ -285,6 +285,18 @@ class MobSearchesTest {
         assertEquals(2.5, navigation.speed);
     }
 
+    /** A rabbit's move control sets the speed to 0 on every tick between two hops. */
+    @Test
+    void speedSetByTheControlsDoesNot() {
+        moveTo(A);
+        navigation.pathweaver$steering(true);
+        searches.speedChanged(0.0);
+        navigation.pathweaver$steering(false);
+        workerFinds(pathTo(A));
+        endTick();
+        assertEquals(1.5, navigation.speed);
+    }
+
     @Test
     void refusedSearchStaysVanilla() {
         navigation.refuse = true;

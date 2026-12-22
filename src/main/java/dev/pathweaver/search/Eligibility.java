@@ -15,7 +15,13 @@ public final class Eligibility {
         @Override
         protected Boolean computeValue(Class<?> type) {
             if (type.getName().startsWith("net.minecraft.")) return false;
-            for (Method method : type.getDeclaredMethods()) {
+            Method[] methods;
+            try {
+                methods = type.getDeclaredMethods();
+            } catch (LinkageError unreadable) {
+                return true; // it mentions a class from a mod that is not installed
+            }
+            for (Method method : methods) {
                 if (Path.class.isAssignableFrom(method.getReturnType()) && method.getName().equals("createPath")) return true;
             }
             return get(type.getSuperclass());
@@ -24,9 +30,13 @@ public final class Eligibility {
 
     private Eligibility() { }
 
+    static boolean changesRoutes(Class<?> navigation) {
+        return CHANGES_ROUTES.get(navigation);
+    }
+
     /** Why this kind of navigation stays on the server thread, or null when it does not have to. */
     public static String reasonToStay(PathNavigation navigation, NodeEvaluator evaluator, PathFinder finder) {
-        if (CHANGES_ROUTES.get(navigation.getClass())) return "uses a mod's navigation that changes routes itself";
+        if (changesRoutes(navigation.getClass())) return "uses a mod's navigation that changes routes itself";
         if (evaluator == null) return "does not use a block-by-block search";
         if (finder == null || finder.getClass() != PathFinder.class) return "has its own path finder";
         Class<?> type = evaluator.getClass();
