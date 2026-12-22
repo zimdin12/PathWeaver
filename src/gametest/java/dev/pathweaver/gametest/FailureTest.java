@@ -39,10 +39,7 @@ public final class FailureTest {
         Mobs.floor(helper);
         Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
         PathNavigation navigation = zombie.getNavigation();
-        WalkNodeEvaluator broken = new BreaksOnWorkers();
-        broken.setCanFloat(true);
-        set(navigation, "nodeEvaluator", broken);
-        set(navigation, "pathFinder", new PathFinder(broken, 256));
+        useEvaluator(zombie, new BreaksOnWorkers());
         PathWeaverRuntime runtime = PathWeaverRuntime.get();
         long failed = runtime.ended(Outcome.FAILED);
         BlockPos target = helper.absolutePos(new BlockPos(6, 2, 6));
@@ -110,6 +107,12 @@ public final class FailureTest {
         check(helper, PathWeaverRuntime.get().started() == started, "its search went to a worker");
         check(helper, ((SearchableNavigation) (PathNavigation) navigation).pathweaver$route().getNodeCount() == 1, "its edit was lost");
         helper.succeed();
+    }
+
+    static void useEvaluator(Mob mob, WalkNodeEvaluator evaluator) throws ReflectiveOperationException {
+        evaluator.setCanFloat(true);
+        set(mob.getNavigation(), "nodeEvaluator", evaluator);
+        set(mob.getNavigation(), "pathFinder", new PathFinder(evaluator, 256));
     }
 
     private static void set(PathNavigation navigation, String field, Object value) throws ReflectiveOperationException {

@@ -2,9 +2,13 @@
 
     python tools/server_check.py build/26.4.1/libs/pathweaver-0.10.0.jar C:/some/scratch/folder [case ...]
 
-For each case it installs a Fabric server, starts it with the jar, spawns mobs, reads /pathweaver status and
-stops it. It exits non-zero unless every server searched on workers and logged no error. Game tests cannot
-replace this: they run from Gradle's class path, not from the jar and the loader that players have.
+For each case it installs a Fabric server and starts it with the jar twice. The first time a few mobs walk around.
+The second time hundreds do, with a single worker that cannot keep up, while the chunks under them unload and load
+again. It exits non-zero unless workers found routes, nothing was logged as an error and both servers stopped
+cleanly. Game tests cannot replace this: they run from Gradle's class path, not from the jar and the loader that
+players have, and their chunks never unload.
+
+What it does not show: a client, a big modpack, or whether routes are right. The game tests do the last one.
 """
 import concurrent.futures
 import glob
@@ -65,7 +69,8 @@ def install(folder, jar, case, port):
     for old in glob.glob(f"{folder}/mods/pathweaver*.jar"):
         os.remove(old)
     shutil.copy(jar, f"{folder}/mods")
-    shutil.rmtree(f"{folder}/world", ignore_errors=True)
+    for old in ("world", "config"):
+        shutil.rmtree(f"{folder}/{old}", ignore_errors=True)
     with open(f"{folder}/eula.txt", "w") as f:
         f.write("eula=true\n")
     with open(f"{folder}/server.properties", "w") as f:
@@ -73,44 +78,93 @@ def install(folder, jar, case, port):
                 "generator-settings=" + json.dumps(FLAT) + "\n")
 
 
+class Server:
+    def __init__(self, folder, log, *java_options):
+        self.log = f"{folder}/{log}"
+        java = os.path.join(os.environ["JAVA_HOME"], "bin", "java")
+        with open(self.log, "w") as out:
+            self.process = subprocess.Popen([java, "-Xmx2G", *java_options, "-jar", "launcher.jar", "nogui"], cwd=folder, text=True,
+                                            stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT)
+        deadline = time.time() + 180
+        while "Done (" not in self.output():
+            if self.process.poll() is not None or time.time() > deadline:
+                self.process.kill()
+                raise RuntimeError("the server did not start")
+            time.sleep(1)
+
+    def output(self):
+        with open(self.log, encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+    def say(self, *commands):
+        self.process.stdin.write("".join(c + "\n" for c in commands))
+        self.process.stdin.flush()
+
+    def stop(self):
+        """Stops it like an owner would, and returns what went wrong during its life."""
+        try:
+            self.say("stop")
+            code = self.process.wait(60)
+        except (subprocess.TimeoutExpired, OSError):
+            self.process.kill()
+            return ["the server did not stop by itself"] + self.errors()
+        return ([f"the server ended with exit code {code}"] if code else []) + self.errors()
+
+    def errors(self):
+        bad = r"/(ERROR|FATAL)\]|Exception|threw an error|could not set up|Mixin.*WARN|pathweaver.*WARN"
+        return [line for line in self.output().splitlines() if re.search(bad, line)][:8]
+
+
+def summon(count):
+    return [f"summon {MOBS[i % len(MOBS)]} {2 + 3 * (i % 10)} -59 {(i // 10) % 31}" for i in range(count)]
+
+
+def quiet(folder):
+    server = Server(folder, "quiet.log")
+    server.say("forceload add 0 0 31 31", *summon(30))
+    time.sleep(25)
+    server.say("pathweaver status", "pathweaver mobs", "pathweaver reload")
+    time.sleep(2)
+    problems = server.stop()
+    text = server.output()
+    routes = sum(int(n) for n in re.findall(r"used (\d+) \([\d.]+%\): route", text))
+    if routes < 10:
+        problems.append(f"only {routes} routes came from workers")
+    shown = r"PathWeaver is|It can|Workers:|Searches sent|used \d|again on|no longer|Stays on"
+    return problems, [line.split("]: ", 1)[-1] for line in text.splitlines() if re.search(shown, line)]
+
+
+def busy(folder):
+    with open(f"{folder}/config/pathweaver.json", "w") as f:
+        json.dump({"configVersion": 4, "poolThreads": 1, "maxInFlight": 4096}, f)
+    # Zombies hunting villagers that cannot die never stop asking for new routes.
+    hunters = [f"summon zombie {1 + i % 30} -59 {1 + (i // 30) % 30} {{PersistenceRequired:1b,Invulnerable:1b}}" for i in range(900)]
+    prey = [f"summon villager {2 + 3 * (i % 10)} -59 {2 + 3 * (i // 10)} {{Invulnerable:1b}}" for i in range(100)]
+    server = Server(folder, "busy.log", "-XX:ActiveProcessorCount=2")
+    server.say("forceload add 0 0 31 31", "gamerule max_entity_cramming 0", "time set midnight", *hunters, *prey)
+    time.sleep(8)
+    for _ in range(8):
+        server.say("forceload remove all")
+        time.sleep(2)
+        server.say("forceload add 0 0 31 31")
+        time.sleep(3)
+    server.say("pathweaver status")
+    time.sleep(1)
+    problems = server.stop()
+    return problems, ["busy: " + " ".join(re.findall(r"Searches sent[^\n]*|(?:searched again|no longer wanted) [^\n]*", server.output()))]
+
+
 def run(name, jar, scratch, port):
     folder = f"{scratch}/{name}"
     install(folder, jar, CASES[name], port)
-    java = os.path.join(os.environ["JAVA_HOME"], "bin", "java")
-    with open(f"{folder}/out.log", "w") as log:
-        server = subprocess.Popen([java, "-Xmx2G", "-jar", "launcher.jar", "nogui"], cwd=folder, text=True,
-                                  stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
-
-    def output():
-        with open(f"{folder}/out.log", encoding="utf-8", errors="replace") as f:
-            return f.read()
-
-    def say(*commands):
-        server.stdin.write("".join(c + "\n" for c in commands))
-        server.stdin.flush()
-
-    try:
-        deadline = time.time() + 180
-        while "Done (" not in output():
-            if server.poll() is not None or time.time() > deadline:
-                return name, ["the server did not start"], output()[-1500:]
-            time.sleep(1)
-        say("forceload add 0 0 31 31", *(f"summon {mob} {2 + 3 * i} -59 {3 * j}" for i, mob in enumerate(MOBS) for j in range(3)))
-        time.sleep(25)
-        say("pathweaver status", "pathweaver mobs", "pathweaver reload", "stop")
-        server.wait(60)
-    except (subprocess.TimeoutExpired, OSError) as failure:
-        return name, [f"the server broke off: {failure}"], output()[-1500:]
-    finally:
-        if server.poll() is None:
-            server.kill()
-    text = output()
-    used = sum(int(n) for n in re.findall(r"used (\d+) \(", text))
-    problems = []
-    if used < 10:
-        problems.append(f"only {used} searches were used from workers")
-    problems += [line for line in text.splitlines() if re.search(r"/(ERROR|FATAL)\]|threw an error|could not set up|Mixin.*WARN|pathweaver.*WARN", line)]
-    report = [line.split("]: ", 1)[-1] for line in text.splitlines() if re.search(r"PathWeaver is|It can|Workers:|Searches sent|used \d|again on|no longer|Stays on", line)]
+    problems, report = [], []
+    for phase in (quiet, busy):
+        try:
+            wrong, shown = phase(folder)
+        except (RuntimeError, OSError) as failure:
+            wrong, shown = [f"{phase.__name__}: {failure}"], []
+        problems += wrong
+        report += shown
     return name, problems, "\n".join(report)
 
 
