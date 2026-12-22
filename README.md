@@ -51,6 +51,6 @@ In `config/pathweaver.json`, or in game with Mod Menu and Cloth Config.
 
 ## Building
 
-Java 25. `./gradlew build` compiles and tests against the newest version, `./gradlew build runGameTest -Pmc=26.3` against another. The jar is the same whichever you pick. [DESIGN.md](DESIGN.md) explains how the mod works.
+Java 25. `./gradlew build` compiles and tests against the newest version, `./gradlew build runGameTest -Pmc=26.3` against another. The jar is the same whichever you pick. [DESIGN.md](DESIGN.md) explains how the mod works. [docs/RELEASING.md](docs/RELEASING.md) explains how to publish it on Modrinth.
 
 MIT licence.

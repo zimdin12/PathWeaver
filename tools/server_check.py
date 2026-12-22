@@ -22,7 +22,7 @@ import time
 import urllib.parse
 import urllib.request
 
-AGENT = {"User-Agent": "pathweaver-server-check (+https://github.com/Zimdin12/PathWeaver)"}
+AGENT = {"User-Agent": "fabric-server-check/1.0"}
 # name: (Minecraft, Fabric Loader, Fabric API, with Lithium). Oldest and newest of what people run.
 CASES = {
     "26.1.1-oldest": ("26.1.1", "0.19.3", "0.145.4+26.1.1", False),
@@ -66,9 +66,11 @@ def install(folder, jar, case, port):
         meta = json.loads(get(next(v["url"] for v in listed if v["id"] == game)))
         with open(f"{folder}/.fabric/server/{game}-server.jar", "wb") as f:
             f.write(get(meta["downloads"]["server"]["url"]))
-    for old in glob.glob(f"{folder}/mods/pathweaver*.jar"):
-        os.remove(old)
-    shutil.copy(jar, f"{folder}/mods")
+    # Nothing else may stay: with two PathWeaver jars there, whatever their names, the loader quietly picks one.
+    for old in glob.glob(f"{folder}/mods/*.jar"):
+        if os.path.basename(old) not in ("fabric-api.jar", "lithium.jar"):
+            os.remove(old)
+    shutil.copy(jar, f"{folder}/mods/pathweaver-under-test.jar")
     for old in ("world", "config"):
         shutil.rmtree(f"{folder}/{old}", ignore_errors=True)
     with open(f"{folder}/eula.txt", "w") as f:
@@ -112,7 +114,9 @@ class Server:
 
     def errors(self):
         bad = r"/(ERROR|FATAL)\]|Exception|threw an error|could not set up|Mixin.*WARN|pathweaver.*WARN"
-        return [line for line in self.output().splitlines() if re.search(bad, line)][:8]
+        # Said now and then by the library that reads the computer's details for crash reports, with or without mods.
+        harmless = "Failed to enumerate Processes"
+        return [line for line in self.output().splitlines() if re.search(bad, line) and harmless not in line][:8]
 
 
 def summon(count):

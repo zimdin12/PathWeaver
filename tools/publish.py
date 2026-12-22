@@ -28,7 +28,7 @@ import requests
 
 PROJECT = "ZQJOU3vB"
 API = "https://api.modrinth.com/v2"
-UA = {"User-Agent": "CasualZ/pathweaver-publish (+https://github.com/zimdin12/PathWeaver)"}
+UA = {"User-Agent": "modrinth-release-script/1.0"}
 DEPENDENCIES = [
     {"project_id": "P7dR8mSH", "dependency_type": "required"},  # Fabric API
     {"project_id": "9s6osm5g", "dependency_type": "optional"},  # Cloth Config

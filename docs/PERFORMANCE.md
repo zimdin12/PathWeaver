@@ -22,6 +22,20 @@ In this arena most of the time goes into moving the mobs and keeping them from w
 
 Your server may have a larger share, or almost none. [Check it](IS-IT-YOUR-BOTTLENECK.md) before you expect anything.
 
+## Do mobs still do as much?
+
+A tick is also short when mobs stand still, so [`tools/chase_check.py`](../tools/chase_check.py) measures that: 12 hunters of each kind start at one end of a lane, their prey stands at the other end, and rabbits and cows stroll in a pen. 18 rounds with PathWeaver off and 18 with it on, half of them on Minecraft 26.1.2 and half on 26.4.1.
+
+| | Arrived, off | Arrived, on | Mean time, off | Mean time, on |
+|---|---|---|---|---|
+| Zombie, around a fence | 216 of 216 | 216 of 216 | 6.4 s | 6.4 s |
+| Drowned, under water around a fence | 128 of 216 | 130 of 216 | 12.2 s | 12.1 s |
+| Spider | 182 of 216 | 183 of 216 | 6.0 s | 6.0 s |
+| Wolf | 216 of 216 | 216 of 216 | 3.3 s | 3.3 s |
+| Killer rabbit | 216 of 216 | 216 of 216 | 7.4 s | 7.6 s |
+
+A hunter that did not arrive counts as 18 seconds. Of 216 strolling rabbits 166 left their place with PathWeaver off and 169 with it on, of 216 cows 172 and 162. An earlier build in which rabbits could not follow a route fails this test.
+
 ## Not measured
 
-Other Minecraft versions, small machines, and worlds that players built. Versions before 0.10 were not compared with this one.
+The time per tick on other Minecraft versions, small machines, and worlds that players built. Versions before 0.10 were not compared with this one.
