@@ -44,13 +44,19 @@ fabricApi {
         createSourceSet = true
         modId = "pathweaver_gametest"
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
         eula = true
     }
 }
 
 // Each version runs in its own folder, so several can run at once.
 loom.runs.named("gameTest") { runDir = "build/${mc}/run" }
+loom.runs.named("clientGameTest") { runDir = "build/${mc}/client" }
+
+dependencies {
+    gametestImplementation("me.shedaniel.cloth:cloth-config-fabric:${v.cloth}") { exclude group: "net.fabricmc.fabric-api" }
+    gametestImplementation("com.terraformersmc:modmenu:${v.mod_menu}") { transitive false }
+}
 
 // -Plithium runs the game tests next to Lithium, the mod that changes the most pathfinding.
 if (project.hasProperty("lithium")) {

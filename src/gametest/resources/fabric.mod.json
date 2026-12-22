@@ -10,7 +10,8 @@
       "dev.pathweaver.gametest.SameRouteTest",
       "dev.pathweaver.gametest.AnswerTest",
       "dev.pathweaver.gametest.FailureTest"
-    ]
+    ],
+    "fabric-client-gametest": ["dev.pathweaver.gametest.ClientTest"]
   },
   "depends": { "pathweaver": "*", "fabric-api": "*" }
 }
