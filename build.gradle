@@ -44,6 +44,9 @@ fabricApi {
     }
 }
 
+// Each version runs in its own folder, so several can run at once.
+loom.runs.named("gameTest") { runDir = "build/${mc}/run" }
+
 // -Plithium runs the game tests next to Lithium, the mod that changes the most pathfinding.
 if (project.hasProperty("lithium")) {
     dependencies { gametestRuntimeOnly "maven.modrinth:lithium:${v.lithium}" }

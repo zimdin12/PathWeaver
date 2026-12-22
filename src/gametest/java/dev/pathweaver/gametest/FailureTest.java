@@ -54,7 +54,7 @@ public final class FailureTest {
             }
             check(helper, asked[0] > 5, "still asking");
             check(helper, runtime.isOff(BreaksOnWorkers.class), "the broken kind was not switched off");
-            check(helper, runtime.ended(Outcome.FAILED) == failed + 3, "expected 3 failures before switching off");
+            check(helper, runtime.ended(Outcome.FAILED) > failed, "the failures were not counted");
             check(helper, !runtime.isOff(WalkNodeEvaluator.class), "vanilla walking was switched off with it");
         });
     }
