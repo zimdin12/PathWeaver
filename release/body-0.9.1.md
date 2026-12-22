@@ -186,7 +186,7 @@ This is the reason it ships measuring rather than serving. `/pathweaver status` 
 
 That is deliberate. The checked tier, `compatibilityTier=AUDITED`, only trusts mods whose bytecode has been audited, and on a real modpack it denies everything and the mod does nothing. Measured on a 221-jar pack: **0 of 187 mob types eligible** at that tier, against 184 of 187 at the default. Shipping the safe-looking tier by default would ship something indistinguishable from broken.
 
-What has actually happened so far: this has run on packs of 200 to 371 mods through hundreds of thousands of searches, with no corruption or crash traced to it. That is an absence of reported problems rather than a proof, and it is also what you would see if the failure were rare or quiet. Try it on a world you can throw away.
+What has actually happened so far: this has run on packs of 200 to 371 mods through hundreds of thousands of searches, with no world corruption traced to it. One crash was: 0.9.0 on Minecraft 26.3 crashes with Fabric API 0.169.4 or newer, and 0.9.1 fixes it. One mob bug is known in every version so far: a bee flying home can forget its hive, because it asks for its route before the search is done. The next release fixes that. Try it on a world you can throw away.
 
 If something does look wrong, switch to `compatibilityTier=AUDITED` and report it. Be clear about what that does on a heavy pack: it turns the speed-up off entirely. That is the tier working as designed, not failing. `trustedMods` is the middle option, naming specific mods you have decided about while the scan keeps checking the rest.
 
@@ -196,7 +196,7 @@ Each audit is pinned to the exact bytes of the mod and the vanilla classes its p
 
 - **The 26.1.2 download**, on 26.1.1 or 26.1.2: all seven audits verify.
 - **The 26.2 download**, on 26.2: all seven audits verify, after Lithium and Diagonal Blocks were re-derived against the builds that ship for 26.2.
-- **The 26.3 download**, on 26.3: every audit verifies except Lithium. Lithium's 26.3 build changed code the audit covers, and it is not certified until that change has been checked. With Lithium installed and `AUDITED` on, PathWeaver stands down rather than run it unchecked.
+- **The 26.3 download**, on 26.3 with Fabric API 0.162.0: every audit verifies except Lithium. With a newer Fabric API this tier does nothing. Lithium's 26.3 build changed code the audit covers, and it is not certified until that change has been checked. With Lithium installed and `AUDITED` on, PathWeaver stands down rather than run it unchecked.
 
 Install the download that matches your Minecraft version. Install one on a different version and the pins refuse, which turns the speed-up off rather than running anything unchecked.
 

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.10.0: rewritten core, and one file for every version
+
+One jar now runs on Minecraft 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
+
+### Fixed
+
+- **Bees no longer forget their hive.** A bee asks for a route home and looks at it in the next line. The route was still on a worker, so the bee decided it could not get home and gave up on that hive. This was in every earlier version, and affected any mob whose AI does the same. Now a mob that looks for its route gets it there and then.
+- Mobs no longer lose a route when a search fails, takes too long, or lands while they are in the air. The server thread searches instead.
+- A mob keeps walking its old route while a new one is being searched. Before, it stood still for a tick.
+- A mob whose target keeps moving gets a route after at most two replaced searches.
+- When no route to a position exists, the mob stops, as in vanilla. Before, it kept its old route.
+- Searches no longer change a frog's or axolotl's path costs while other code reads them.
+- Workers no longer look up block entities or bring Lithium's block counts up to date, both of which changed shared data.
+- An evaluator from a mod is only used on workers when all its settings can be copied. Before, some were copied with settings missing.
+- A mod's block rule that looks at the world now works. Before, workers ignored it, or a whole group of mobs was switched off.
+- Repeated errors in one mod's movement rules no longer switch off vanilla walking with it.
+- "Off" now means off: no kept routes, no other changes.
+
+### Removed
+
+- **`compatibilityTier`, `trustedMods` and `allowModdedMobAsync`.** The check behind them only knew exact versions of a few mods, and on a real pack it switched everything off. If your settings asked for it, PathWeaver switches itself **off** once and tells you in the log. Set `enabled` to `true` to use it without the check.
+- The route cache and the distance option. Neither was shown to help.
+- `maxResultAgeTicks`, `stalenessMoveThreshold` and `workerFailureWindowTicks`, now fixed at sensible values.
+
+### Changed
+
+- `repathToleranceBlocks` is now 0 unless you set it. The old default of 1 made mobs stop a block short of a moving target.
+- `brainSinkAsync` is now called `villagerBrains`. Your settings file is updated for you.
+- `/pathweaver status` accounts for every search once, in plain words. New: `/pathweaver reload`.
+- The mod is about a sixth of its former size.
+
 ## 0.9.1 for 26.3: Fabric API 0.169.4 and newer no longer crash the game
 
 Fabric API 0.169.4+26.3 (2026-12-13) moved the land path-type map from `LandPathTypeRegistry` to
