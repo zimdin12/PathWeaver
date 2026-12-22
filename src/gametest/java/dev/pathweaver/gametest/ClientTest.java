@@ -46,6 +46,7 @@ public final class ClientTest implements FabricClientGameTest {
         changed.poolThreads = 3;
         PathWeaverConfig.use(changed);
         context.setScreen(() -> new PathWeaverModMenu().getModConfigScreenFactory().create(null));
+        context.getInput().setCursorPos(4, 4); // off the list, so that no tooltip covers it
         context.waitTicks(20);
         context.takeScreenshot("settings");
         // The screen's own save, which hands every shown value back and writes the file.

@@ -4,12 +4,12 @@
   "pathweaver.setting.enabled.help": "Off means normal Minecraft pathfinding. Searches already sent out still finish.",
   "pathweaver.setting.villagerBrains": "Villagers, piglins and similar mobs",
   "pathweaver.setting.villagerBrains.help": "Also search for mobs with a villager-style brain on worker threads. They set off one game tick later.",
-  "pathweaver.setting.repathToleranceBlocks": "Keep the route if the target moved up to (blocks)",
-  "pathweaver.setting.repathToleranceBlocks.help": "0 always looks for a new route, as Minecraft does. Higher saves searches, but mobs may stop that far short of a moving target.",
+  "pathweaver.setting.repathToleranceBlocks": "Keep routes within (blocks)",
+  "pathweaver.setting.repathToleranceBlocks.help": "Keep a route while its target has moved no further than this. 0 always looks for a new one, as Minecraft does. Higher saves searches, but mobs may stop short of a moving target.",
   "pathweaver.setting.poolThreads": "Worker threads (0 = automatic)",
   "pathweaver.setting.poolThreads.help": "Automatic is one per four CPU threads. More rarely helps.",
-  "pathweaver.setting.maxInFlight": "Searches waiting or running at once",
+  "pathweaver.setting.maxInFlight": "Searches out at once",
   "pathweaver.setting.maxInFlight.help": "Beyond this, mobs search on the server thread. A longer queue mostly makes answers arrive too late to use.",
-  "pathweaver.setting.workerFailureLimit": "Errors before a kind of search is switched off",
+  "pathweaver.setting.workerFailureLimit": "Errors before switching off",
   "pathweaver.setting.workerFailureLimit.help": "If searches of one kind throw this many errors within a minute, they stay on the server thread until a restart. 0 never switches off."
 }
