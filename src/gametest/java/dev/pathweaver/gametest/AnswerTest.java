@@ -103,7 +103,9 @@ public final class AnswerTest {
             Path before = Mobs.route(zombie);
             check(helper, before != null, "the first route is gone");
             zombie.setOnGround(true);
+            long started = PathWeaverRuntime.get().started();
             zombie.getNavigation().recomputePath();
+            check(helper, PathWeaverRuntime.get().started() == started + 1, "the recompute did not go to a worker");
             check(helper, Mobs.route(zombie) == before, "the mob lost its route");
             helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != before,
                 "the route was not recomputed"));
