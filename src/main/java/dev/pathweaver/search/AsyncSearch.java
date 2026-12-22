@@ -26,7 +26,7 @@ public final class AsyncSearch implements Runnable {
     final Question question;
     final float visitMultiplier;
     public final long tick;
-    public final long terrainStamp;
+    public final long changesBefore;
     public final Vec3 from;
 
     /** Changed by the server thread only, and never read by the worker. */
@@ -40,7 +40,7 @@ public final class AsyncSearch implements Runnable {
     private Throwable failure;
 
     public AsyncSearch(MobSearches owner, Kind kind, Question question, double speed, float visitMultiplier, Path route,
-                       long tick, long terrainStamp, Vec3 from, Job job, Consumer<AsyncSearch> whenDone) {
+                       long tick, long changesBefore, Vec3 from, Job job, Consumer<AsyncSearch> whenDone) {
         this.owner = owner;
         this.kind = kind;
         this.question = question;
@@ -48,7 +48,7 @@ public final class AsyncSearch implements Runnable {
         this.visitMultiplier = visitMultiplier;
         this.route = route;
         this.tick = tick;
-        this.terrainStamp = terrainStamp;
+        this.changesBefore = changesBefore;
         this.from = from;
         this.job = job;
         this.whenDone = whenDone;

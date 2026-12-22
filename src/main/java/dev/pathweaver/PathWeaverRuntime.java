@@ -2,12 +2,12 @@ package dev.pathweaver;
 
 import dev.pathweaver.config.PathWeaverConfig;
 import dev.pathweaver.search.AsyncSearch;
+import dev.pathweaver.search.BlockChanges;
 import dev.pathweaver.search.Eligibility;
 import dev.pathweaver.search.FailureBreaker;
 import dev.pathweaver.search.LandRules;
 import dev.pathweaver.search.NeedsServerThread;
 import dev.pathweaver.search.Outcome;
-import dev.pathweaver.search.TerrainClock;
 import dev.pathweaver.search.WorkerPool;
 import java.util.Arrays;
 import java.util.Collection;
@@ -23,7 +23,7 @@ public final class PathWeaverRuntime {
     private static final PathWeaverRuntime INSTANCE = new PathWeaverRuntime();
 
     private final Queue<AsyncSearch> finished = new ConcurrentLinkedQueue<>();
-    private final TerrainClock terrain = new TerrainClock();
+    private final BlockChanges blockChanges = new BlockChanges();
     private final FailureBreaker breaker = new FailureBreaker();
     private final long[] outcomes = new long[Outcome.values().length];
     private MinecraftServer server;
@@ -73,6 +73,7 @@ public final class PathWeaverRuntime {
         server = null;
         pool = null;
         finished.clear();
+        blockChanges.clear(); // holds on to the worlds
     }
 
     private void reset() {
@@ -80,7 +81,7 @@ public final class PathWeaverRuntime {
         server = null;
         pool = null;
         finished.clear();
-        terrain.clear();
+        blockChanges.clear();
         breaker.clear();
         Arrays.fill(outcomes, 0L);
         started = 0L;
@@ -161,8 +162,8 @@ public final class PathWeaverRuntime {
         return breaker.isOff(evaluator);
     }
 
-    public TerrainClock terrain() {
-        return terrain;
+    public BlockChanges blockChanges() {
+        return blockChanges;
     }
 
     public void count(Outcome outcome) {

@@ -211,7 +211,7 @@ abstract class PathNavigationMixin implements SearchableNavigation {
             PreparedSearch job = new PreparedSearch(mob, nodeEvaluator,
                 ((PathFinderAccessor) pathFinder).pathweaver$maxVisitedNodes(), maxVisitedNodesMultiplier, question);
             AsyncSearch search = new AsyncSearch(pathweaver$searches, kind, question, speed, maxVisitedNodesMultiplier,
-                route, pathweaver$now(), runtime.terrain().stamp(), mob.position(), job, runtime::finished);
+                route, pathweaver$now(), runtime.blockChanges().now(), mob.position(), job, runtime::finished);
             runtime.submit(search);
             return search;
         } catch (Throwable failure) {
@@ -235,8 +235,8 @@ abstract class PathNavigationMixin implements SearchableNavigation {
 
     @Override
     public boolean pathweaver$terrainChanged(AsyncSearch search) {
-        return search.result() != null && PathWeaverRuntime.get().terrain()
-            .changedAlong(System.identityHashCode(level), search.result(), search.terrainStamp);
+        return search.result() != null && PathWeaverRuntime.get().blockChanges()
+            .affect(level, search.result(), mob.position(), search.changesBefore);
     }
 
     @Override

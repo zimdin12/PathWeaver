@@ -94,12 +94,13 @@ public final class AnswerTest {
     }
 
     /** While a recompute is out, the mob keeps the route it has. */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = 120)
     public void recomputeKeepsTheOldRouteMeanwhile(GameTestHelper helper) {
         Mobs.floor(helper);
         Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
         moveTo(helper, zombie, new BlockPos(6, 2, 6));
-        helper.runAfterDelay(30, () -> {
+        // Vanilla recomputes at most every 20 ticks, and tests next door change blocks close enough to cause one.
+        helper.runAfterDelay(60, () -> {
             Path before = Mobs.route(zombie);
             check(helper, before != null, "the first route is gone");
             zombie.setOnGround(true);

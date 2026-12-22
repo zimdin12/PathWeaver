@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.pathweaver.search.FailureBreaker.Report;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.SwimNodeEvaluator;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class SmallPartsTest {
@@ -92,20 +94,26 @@ class SmallPartsTest {
             FailureBreaker.suspects(failure, Set.of("minecraft", "pathweaver", "somemod", "othermod", "absent")));
     }
 
-    // ---- Terrain ----
+    // ---- Blocks that changed meanwhile ----
 
     @Test
-    void onlyLaterChangesAlongTheRouteCount() {
-        TerrainClock clock = new TerrainClock();
-        Path route = new Path(List.of(new Node(0, 64, 0), new Node(20, 64, 0)), BlockPos.ZERO, true);
-        clock.blockChanged(1, 18, 70, 3);
-        long start = clock.stamp();
-        assertFalse(clock.changedAlong(1, route, start), "a change before the search is already in it");
-        clock.blockChanged(1, 100, 64, 0);
-        clock.blockChanged(2, 18, 70, 3);
-        assertFalse(clock.changedAlong(1, route, start), "elsewhere, or in another world");
-        clock.blockChanged(1, 18, 70, 3);
-        assertTrue(clock.changedAlong(1, route, start));
+    void onlyLaterChangesNearTheRouteCount() {
+        BlockChanges changes = new BlockChanges();
+        List<Node> nodes = new ArrayList<>();
+        for (int x = 0; x <= 10; x++) nodes.add(new Node(x, 64, 0));
+        Path route = new Path(nodes, new BlockPos(10, 64, 0), true);
+        Vec3 mob = new Vec3(0, 64, 0);
+        BlockPos onTheWay = new BlockPos(5, 64, 0);
+        changes.add(null, onTheWay);
+        long start = changes.now();
+        assertFalse(changes.affect(null, route, mob, start), "a change before the search is already in it");
+        changes.add(null, new BlockPos(5, 64, 13));
+        assertFalse(changes.affect(null, route, mob, start), "too far off");
+        changes.add(null, onTheWay);
+        assertTrue(changes.affect(null, route, mob, start));
+        long quiet = changes.now();
+        for (int i = 0; i <= BlockChanges.REMEMBERED; i++) changes.add(null, new BlockPos(900, 0, 0));
+        assertTrue(changes.affect(null, route, mob, quiet), "too many to remember counts as changed");
     }
 
     // ---- Keeping a route ----

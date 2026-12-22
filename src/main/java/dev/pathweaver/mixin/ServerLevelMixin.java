@@ -17,6 +17,6 @@ abstract class ServerLevelMixin {
     private void pathweaver$rememberChange(BlockPos pos, BlockState before, BlockState after, int flags, CallbackInfo ci) {
         ServerLevel level = (ServerLevel) (Object) this;
         if (before.getCollisionShape(level, pos) == after.getCollisionShape(level, pos)) return;
-        PathWeaverRuntime.get().terrain().blockChanged(System.identityHashCode(level), pos.getX(), pos.getY(), pos.getZ());
+        PathWeaverRuntime.get().blockChanges().add(level, pos);
     }
 }
