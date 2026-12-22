@@ -1,6 +1,7 @@
 package dev.pathweaver.search;
 
 import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.pathfinder.Node;
@@ -64,6 +65,11 @@ public final class SearchWorker extends Thread {
     public static Vec3 position(Mob mob) {
         PreparedSearch search = currentSearch();
         return search == null ? mob.position() : search.position;
+    }
+
+    public static BlockPos blockPosition(Mob mob) {
+        PreparedSearch search = currentSearch();
+        return search == null ? mob.blockPosition() : search.blockPosition;
     }
 
     public static AABB box(Mob mob) {

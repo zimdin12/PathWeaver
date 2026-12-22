@@ -47,7 +47,7 @@ abstract class WalkNodeEvaluatorMixin {
     @Redirect(method = "*", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/Mob;blockPosition()Lnet/minecraft/core/BlockPos;"))
     private BlockPos pathweaver$blockPosition(Mob mob) {
-        return SearchWorker.isSearching() ? BlockPos.containing(SearchWorker.position(mob)) : mob.blockPosition();
+        return SearchWorker.blockPosition(mob);
     }
 
     @Redirect(method = "*", at = @At(value = "INVOKE",

@@ -28,6 +28,7 @@ public final class PreparedSearch implements AsyncSearch.Job {
     private final Map<PathType, Float> costs;
     final Node start;
     final Vec3 position;
+    final BlockPos blockPosition;
     final AABB box;
     final float stepHeight;
     final int maxFallDistance;
@@ -39,6 +40,7 @@ public final class PreparedSearch implements AsyncSearch.Job {
         this.question = question;
         this.visitMultiplier = visitMultiplier;
         position = mob.position();
+        blockPosition = mob.blockPosition();
         box = mob.getBoundingBox();
         stepHeight = mob.maxUpStep();
         maxFallDistance = mob.getMaxFallDistance();

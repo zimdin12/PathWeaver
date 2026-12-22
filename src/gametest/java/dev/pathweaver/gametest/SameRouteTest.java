@@ -24,6 +24,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
@@ -31,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 /** A worker finds the same route as the server thread, block for block, for every mob in the game. */
 public final class SameRouteTest {
     private static final int VISITED_NODES = 1024;
+    private static final BlockPos MOVED_ON = new BlockPos(3, 5, 2);
 
     @GameTest
     public void onLand(GameTestHelper helper) {
@@ -55,6 +58,20 @@ public final class SameRouteTest {
         Mobs.fill(helper, 1, 2, 3, 5, 3, 3, Blocks.STONE);
         helper.setBlock(3, 2, 5, Blocks.KELP);
         compareEveryMob(helper, new BlockPos(1, 2, 1), 100);
+    }
+
+    /** Mobs avoid rails unless they stand on one, and look closer at the way out when they start inside a door. */
+    @GameTest
+    public void fromADoorwayAcrossRails(GameTestHelper helper) {
+        Mobs.floor(helper);
+        BlockPos start = new BlockPos(1, 2, 1);
+        helper.setBlock(start.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        helper.setBlock(start, Blocks.IRON_DOOR.defaultBlockState());
+        for (int x = 0; x < 6; x++) helper.setBlock(x, 2, 3, Blocks.RAIL);
+        // Where onWorker() moves the mob: on a rail, so a search that looks at the mob now would cross the others.
+        helper.setBlock(start.offset(MOVED_ON).below(), Blocks.STONE);
+        helper.setBlock(start.offset(MOVED_ON), Blocks.RAIL);
+        compareEveryMob(helper, start, 100);
     }
 
     /** Mods and commands can let mobs step higher than a block, which the search asks the mob's attributes. */
@@ -111,7 +128,7 @@ public final class SameRouteTest {
             Object[] answer = new Object[1];
             // The mob moves on before the worker starts. The route has to be the one from where it stood.
             Vec3 stood = mob.position();
-            mob.setPos(stood.x + 3.0, stood.y + 5.0, stood.z + 2.0);
+            mob.setPos(stood.x + MOVED_ON.getX(), stood.y + MOVED_ON.getY(), stood.z + MOVED_ON.getZ());
             mob.setOnGround(false);
             SearchWorker worker = new SearchWorker(() -> {
                 try {
