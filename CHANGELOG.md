@@ -8,7 +8,8 @@ first path search and took the server down.
 
 The registration hooks now sit at the head of the public methods, and the lookup hook names both
 locations. When a server starts, a worker thread makes one lookup to check that the hook is in place. If
-it is not, PathWeaver stays off and says so.
+it is not, PathWeaver stays off and says so. That covers a moved map; if `register` or `registerDynamic`
+themselves change, the class still fails to load.
 
 Checked with the release jar on a clean 26.3 server: Fabric API 0.162.0 and 0.170.0 both dispatch and
 install paths; with the lookup hook removed, the server runs and PathWeaver reports itself off.
