@@ -11,22 +11,13 @@
 .minecraft-dev*/
 bench/deep-archive-*/
 bench/deep/
-# Raw LOD campaign runs. What is kept is copied into docs/evidence/lod-2026-09 deliberately.
-bench/lod/
-bench/regression/
-bench/regression-b/
-bench/lod-fixed/
-bench/*.console.txt
-bench/lod-*.console.txt
 bench/out/
 benchmarks/
 build/
 logs/
 run/
+
+# Generated Python bytecode. Build artifacts, not review authority; one of them dirtied the tree
+# under the witness runner, which then refused to start.
 __pycache__/
 *.pyc
-bench/client-runs/
-bench/frameprobe/build/
-bench/frameprobe/.gradle/
-bench/regression-c/
-bench/regression-c.console.txt

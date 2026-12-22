@@ -2,24 +2,18 @@
   "schemaVersion": 1,
   "id": "pathweaver_gametest",
   "version": "1.0.0",
-  "name": "PathWeaver Game Tests",
+  "name": "PathWeaver game tests",
   "environment": "*",
-  "mixins": [
-    "pathweaver-gametest.mixins.json"
-  ],
   "entrypoints": {
-    "main": [
-      "dev.pathweaver.gametest.StartupConfigMigrationProbe"
-    ],
+    "main": ["dev.pathweaver.gametest.TestRules"],
     "fabric-gametest": [
-      "dev.pathweaver.gametest.PathNavigationRoutingGameTest"
+      "dev.pathweaver.gametest.SameRouteTest",
+      "dev.pathweaver.gametest.AnswerTest",
+      "dev.pathweaver.gametest.FailureTest",
+      "dev.pathweaver.gametest.UnloadTest",
+      "dev.pathweaver.gametest.ArrivalTest"
     ],
-    "fabric-client-gametest": [
-      "dev.pathweaver.gametest.ClientSingleplayerGameTest"
-    ]
+    "fabric-client-gametest": ["dev.pathweaver.gametest.ClientTest"]
   },
-  "depends": {
-    "fabric-gametest-api-v1": "*",
-    "pathweaver": "*"
-  }
+  "depends": { "pathweaver": "*", "fabric-api": "*" }
 }

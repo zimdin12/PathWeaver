@@ -1,21 +1,23 @@
 {
   "required": true,
+  "plugin": "dev.pathweaver.mixin.OptionalMixins",
   "package": "dev.pathweaver.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "AmphibiousNodeEvaluatorMixin",
+    "LandPathTypeRegistryMixin",
+    "MobAccessor",
+    "MobMixin",
+    "MoveToTargetSinkMixin",
     "PathFinderAccessor",
     "PathFinderMixin",
-    "PathfindingContextMixin",
-    "LandPathTypeRegistryMixin",
     "PathNavigationMixin",
-    "MoveToTargetSinkMixin",
-    "WallClimberNavigationMixin",
-    "FlyNodeEvaluatorMixin",
+    "PathNavigationRegionMixin",
+    "PathfindingContextMixin",
+    "ServerLevelMixin",
     "WalkNodeEvaluatorMixin",
-    "AmphibiousNodeEvaluatorMixin",
-    "ServerLevelBlockChangeMixin"
+    "WallClimberNavigationMixin"
   ],
-  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

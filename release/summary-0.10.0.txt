@@ -1,0 +1,1 @@
+Lots of mobs, less lag. Finds mob routes on spare CPU cores instead of the server thread: about 30% shorter ticks in our test city of 1,900 villagers. Server-side, players who join do not need it.

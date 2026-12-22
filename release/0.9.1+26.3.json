@@ -1,0 +1,27 @@
+{
+  "versions": [
+    {
+      "number": "0.9.1+26.3",
+      "title": "0.9.1 - Fixes a crash with new Fabric API (26.3)",
+      "game_versions": [
+        "26.3"
+      ],
+      "tree": "../pw-091-263",
+      "jar": "build/libs/pathweaver-0.9.1+26.3.jar",
+      "sha256": "07f89ea7da14473dd60d87103c43acee35a5aeeabd19a6854ee26bcd5305f1cd",
+      "commit": "f4c79e30fb7dd5ba52a9ed985e81c7c9ddd17ca6",
+      "changelog": "release/changelog-0.9.1-26.3.md"
+    }
+  ],
+  "unfeature": [
+    "0.9.0+26.3"
+  ],
+  "body": {
+    "new": "release/body-0.9.1.md",
+    "live": "release/body-0.9.0-correction-2.md"
+  },
+  "summary": {
+    "new": "release/summary-0.9.1.txt",
+    "live": "release/summary-0.9.0.txt"
+  }
+}
