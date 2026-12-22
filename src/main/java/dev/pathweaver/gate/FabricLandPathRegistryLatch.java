@@ -16,6 +16,38 @@ public final class FabricLandPathRegistryLatch {
 
     private FabricLandPathRegistryLatch() {}
 
+    /**
+     * Look a block up on a real worker thread and report whether our hook answered it.
+     *
+     * <p>The hook sits in Fabric API's code, which changes without us. Asking the running game is the
+     * only check that cannot be fooled by where Fabric keeps its map this month. False means a search
+     * would read the live map from a worker, so the caller must not start any.
+     */
+    public static boolean workerLookupIsIsolated() {
+        long before = workerProviderLookupBypasses();
+        Thread probe = new dev.pathweaver.async.PathWeaverThread.Worker(() -> {
+            dev.pathweaver.async.PathWeaverThread.enterWorker();
+            try {
+                net.fabricmc.fabric.api.registry.LandPathTypeRegistry.getPathTypeProvider(
+                    net.minecraft.world.level.block.Blocks.STONE);
+            } finally {
+                dev.pathweaver.async.PathWeaverThread.exitWorker();
+            }
+        }, "PathWeaver-Startup-Check");
+        // The probe's own failure is an answer: the counter does not move, and the caller stays off.
+        probe.setUncaughtExceptionHandler((thread, failure) ->
+            dev.pathweaver.PathWeaver.LOG.warn("PathWeaver's startup check threw.", failure));
+        probe.setDaemon(true);
+        probe.start();
+        try {
+            probe.join(5000L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        return !probe.isAlive() && workerProviderLookupBypasses() > before;
+    }
+
     /** Called by the exact registration hooks before PATH_TYPES.put. */
     public static void beforeProviderMutation() {
         PROCESS.beforeProviderMutation();

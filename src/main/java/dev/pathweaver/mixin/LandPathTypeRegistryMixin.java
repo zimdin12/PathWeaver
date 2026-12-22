@@ -1,6 +1,5 @@
 package dev.pathweaver.mixin;
 
-import dev.pathweaver.async.PathWeaverThread;
 import dev.pathweaver.gate.CertifiedLandProviders;
 import dev.pathweaver.gate.FabricLandPathRegistryLatch;
 import net.fabricmc.fabric.api.registry.LandPathTypeRegistry;
@@ -9,12 +8,14 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.Redirect;
-
-import java.util.Map;
 
 /**
- * Publishes provider mutation before the live map changes and keeps workers out of that map.
+ * Publishes provider mutation before the live map changes. {@link LandPathTypeLookupMixin} keeps
+ * workers out of that map.
+ *
+ * <p>At HEAD, not at the {@code Map.put}: Fabric API moved the map into an implementation class in
+ * December 2026, and an injection that needs the {@code put} in this class crashed every server that
+ * updated.
  *
  * <p>A static registration is certified instead of denied: every answer it can give is precomputed
  * here on the main thread and frozen, so the worker reads a table and the mod's code never runs
@@ -27,8 +28,7 @@ import java.util.Map;
 abstract class LandPathTypeRegistryMixin {
     @Inject(
         method = "register(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$StaticPathTypeProvider;)V",
-        at = @At(value = "INVOKE",
-            target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+        at = @At("HEAD"),
         require = 1,
         expect = 1)
     private static void pathweaver$beforeStaticProviderMutation(
@@ -50,8 +50,7 @@ abstract class LandPathTypeRegistryMixin {
 
     @Inject(
         method = "registerDynamic(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$DynamicPathTypeProvider;)V",
-        at = @At(value = "INVOKE",
-            target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+        at = @At("HEAD"),
         require = 1,
         expect = 1)
     private static void pathweaver$beforeDynamicProviderMutation(
@@ -69,38 +68,5 @@ abstract class LandPathTypeRegistryMixin {
             return;
         }
         FabricLandPathRegistryLatch.beforeProviderMutation();
-    }
-
-    /**
-     * Keep a worker out of the live provider map, without costing the server thread anything.
-     *
-     * <p>{@code getPathTypeProvider} is reached once per node from Fabric's node-type hook, in every
-     * search on every thread. It used to carry a cancellable {@code @Inject} at HEAD, and a cancellable
-     * inject allocates a {@code CallbackInfoReturnable} on every call, on every thread, including the
-     * server thread's own synchronous searches that this hook has nothing to say about. Profiled in a
-     * 317-mod client, that and the ThreadLocal read it made came to 10-30% of all synchronous search
-     * time. Fabric's body is a single {@code PATH_TYPES.get(block)}, so the decision now sits on that
-     * one call: a static redirect, no allocation, and a non-worker thread does exactly what Fabric does.
-     */
-    @Redirect(
-        method = "getPathTypeProvider(Lnet/minecraft/world/level/block/Block;)Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$PathTypeProvider;",
-        at = @At(value = "INVOKE",
-            target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"),
-        require = 1,
-        expect = 1)
-    private static Object pathweaver$keepWorkerOutOfLiveProviderMap(Map<?, ?> liveProviders, Object block) {
-        // isWorker(), not searchRunsOffThread(): provider lookups happen in getPathType during the
-        // search itself, never in the prologue the main thread runs on a worker's behalf. The
-        // prologue only builds a PathfindingContext, which resolves no path types. If that ever
-        // changes, this needs the destination-based check for the same reason the cache isolation
-        // did -- a main-thread lookup would reach the live provider map on a worker's behalf.
-        if (!PathWeaverThread.isWorker()) return liveProviders.get(block);
-        FabricLandPathRegistryLatch.recordWorkerProviderLookupBypass();
-        // Serve the frozen answer for certified blocks. Returning null here would mean "no rule
-        // exists", which is the wrong answer once a mod has registered one, and is exactly how a
-        // mob would be routed over a block the mod marked dangerous.
-        return block instanceof Block b && CertifiedLandProviders.isCertified(b)
-            ? CertifiedLandProviders.frozenProvider()
-            : null;
     }
 }

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LandProviderLookupRedirectTest {
 
     private static Object lookup(Map<?, ?> map, Object block) throws Exception {
-        Method handler = LandPathTypeRegistryMixin.class.getDeclaredMethod(
+        Method handler = LandPathTypeLookupMixin.class.getDeclaredMethod(
             "pathweaver$keepWorkerOutOfLiveProviderMap", Map.class, Object.class);
         handler.setAccessible(true);
         try {

@@ -115,6 +115,10 @@ public final class PathWeaverRuntime {
 
     private PathWeaverRuntime() {}
 
+    /** Replaced only by unit tests, where no mixin is applied and the real answer is always false. */
+    java.util.function.BooleanSupplier workerLookupIsIsolated =
+        dev.pathweaver.gate.FabricLandPathRegistryLatch::workerLookupIsIsolated;
+
     public PathWorkerPool pool() { return pool; }
     public ResultInstaller installer() { return installer; }
     public EntityInstallSink entitySink() { return entitySink; }
@@ -165,6 +169,11 @@ public final class PathWeaverRuntime {
             PathWeaver.LOG.warn("{} request(s) were still registered from a previous session and have "
                 + "been discarded. A clean stop drains these, so this means the last one was not "
                 + "clean.", leftovers);
+        }
+        if (!workerLookupIsIsolated.getAsBoolean()) {
+            PathWeaver.LOG.error("PathWeaver does not recognise this version of Fabric API and has switched "
+                + "itself off: all pathfinding runs as vanilla. Look for a PathWeaver update.");
+            return;
         }
         running = true;
         PathWeaver.LOG.info("PathWeaver runtime started: epoch={}, {} worker thread(s), maxInFlight={}.",

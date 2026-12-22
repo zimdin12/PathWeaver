@@ -7,6 +7,7 @@
     "PathFinderMixin",
     "PathfindingContextMixin",
     "LandPathTypeRegistryMixin",
+    "LandPathTypeLookupMixin",
     "PathNavigationMixin",
     "MoveToTargetSinkMixin",
     "WallClimberNavigationMixin",

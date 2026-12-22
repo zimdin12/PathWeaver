@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.1 for 26.3: Fabric API 0.169.4 and newer no longer crash the game
+
+Fabric API 0.169.4+26.3 (2026-12-13) moved the land path-type map from `LandPathTypeRegistry` to
+`LandPathTypeRegistryImpl`. The 0.9.0 mixin required the old location, so the class failed to load on the
+first path search and took the server down.
+
+The registration hooks now sit at the head of the public methods, and the lookup hook names both
+locations. When a server starts, a worker thread makes one lookup to check that the hook is in place. If
+it is not, PathWeaver stays off and says so.
+
+Checked with the release jar on a clean 26.3 server: Fabric API 0.162.0 and 0.170.0 both dispatch and
+install paths; with the lookup hook removed, the server runs and PathWeaver reports itself off.
+
 ## 0.9.0 — Correctness, one dependency less, and a setting that costs something
 
 ### Measured

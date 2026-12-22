@@ -15,6 +15,23 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PathWeaverRuntimeTest {
+    /** No mixin is applied in a unit JVM, so the startup check is answered here instead. */
+    @org.junit.jupiter.api.BeforeEach void theFabricHookIsInPlace() {
+        PathWeaverRuntime.get().workerLookupIsIsolated = () -> true;
+    }
+
+    /** A Fabric API our hook no longer fits must leave vanilla pathfinding, never a crash or a race. */
+    @Test void staysOffWhenAWorkerWouldReadFabricsLiveMap() {
+        PathWeaverRuntime runtime = PathWeaverRuntime.get();
+        runtime.workerLookupIsIsolated = () -> false;
+        try {
+            runtime.onServerStarting(null);
+            assertFalse(runtime.isRunning(), "searches would run on workers against Fabric's live map");
+        } finally {
+            runtime.onServerStopping(null);
+        }
+    }
+
     /**
      * A pathological {@code maxInFlight} produces no error and no TPS drop, so nothing surfaced it.
      * Measured on a 371-mod pack, as a share of dispatches not installed within the capture window:

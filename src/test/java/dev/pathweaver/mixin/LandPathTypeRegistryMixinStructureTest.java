@@ -16,24 +16,18 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LandPathTypeRegistryMixinStructureTest {
-    @Test void productionConfigRequiresAllThreeExactRegistryHooks() throws Exception {
+    @Test void registryHooksDoNotDependOnWhereFabricKeepsItsMap() throws Exception {
         try (InputStream in = LandPathTypeRegistryMixinStructureTest.class
                 .getResourceAsStream("/pathweaver.mixins.json")) {
             assertNotNull(in);
             var json = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
                 .getAsJsonObject();
-            long count = json.getAsJsonArray("mixins").asList().stream()
-                .filter(e -> e.getAsString().equals("LandPathTypeRegistryMixin")).count();
-            assertEquals(1, count);
+            var names = json.getAsJsonArray("mixins").asList().stream().map(e -> e.getAsString()).toList();
+            assertTrue(names.containsAll(List.of("LandPathTypeRegistryMixin", "LandPathTypeLookupMixin")), names::toString);
             assertTrue(json.get("required").getAsBoolean());
         }
 
-        ClassNode node = new ClassNode();
-        try (InputStream in = LandPathTypeRegistryMixin.class
-                .getResourceAsStream("LandPathTypeRegistryMixin.class")) {
-            assertNotNull(in);
-            new ClassReader(in).accept(node, 0);
-        }
+        ClassNode node = read("LandPathTypeRegistryMixin.class");
         List<String> hooks = new ArrayList<>();
         for (MethodNode method : node.methods) {
             for (AnnotationNode annotation : annotations(method)) {
@@ -54,18 +48,25 @@ class LandPathTypeRegistryMixinStructureTest {
         assertEquals(List.of(), lookupInjects,
             "the per-node provider lookup is an inject, which allocates a CallbackInfoReturnable on every call");
         assertEquals(Set.of(
-            "[register(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$StaticPathTypeProvider;)V]|INVOKE|false",
-            "[registerDynamic(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$DynamicPathTypeProvider;)V]|INVOKE|false"
+            "[register(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$StaticPathTypeProvider;)V]|HEAD|false",
+            "[registerDynamic(Lnet/minecraft/world/level/block/Block;Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$DynamicPathTypeProvider;)V]|HEAD|false"
         ), Set.copyOf(hooks));
 
         // The per-node lookup is a redirect on the one Map.get, never a cancellable inject: a
         // cancellable inject allocates a CallbackInfoReturnable per call, on every thread, per node.
+        //
+        // It names both of Fabric's layouts and requires neither: only one holds the map, and the
+        // startup check, not the injector, decides whether the hook landed.
+        ClassNode lookup = read("LandPathTypeLookupMixin.class");
+        AnnotationNode mixin = lookup.invisibleAnnotations.stream()
+            .filter(a -> a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;")).findFirst().orElseThrow();
+        assertEquals(List.of("net.fabricmc.fabric.api.registry.LandPathTypeRegistry",
+            "net.fabricmc.fabric.impl.content.registry.LandPathTypeRegistryImpl"), value(mixin, "targets"));
         List<String> redirects = new ArrayList<>();
-        for (MethodNode method : node.methods) {
+        for (MethodNode method : lookup.methods) {
             for (AnnotationNode annotation : annotations(method)) {
                 if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Redirect;")) continue;
-                assertEquals(1, (Integer) value(annotation, "require"));
-                assertEquals(1, (Integer) value(annotation, "expect"));
+                assertEquals(0, (Integer) value(annotation, "require"));
                 Object atRaw = value(annotation, "at");
                 AnnotationNode at = atRaw instanceof List<?> l ? (AnnotationNode) l.get(0) : (AnnotationNode) atRaw;
                 redirects.add(value(annotation, "method") + "|" + value(at, "value") + "|" + value(at, "target"));
@@ -75,6 +76,15 @@ class LandPathTypeRegistryMixinStructureTest {
             "[getPathTypeProvider(Lnet/minecraft/world/level/block/Block;)Lnet/fabricmc/fabric/api/registry/LandPathTypeRegistry$PathTypeProvider;]"
                 + "|INVOKE|Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"
         ), redirects, "the per-node provider lookup must be decided on its Map.get, without a cancellable inject");
+    }
+
+    private static ClassNode read(String name) throws Exception {
+        ClassNode node = new ClassNode();
+        try (InputStream in = LandPathTypeRegistryMixin.class.getResourceAsStream(name)) {
+            assertNotNull(in, name);
+            new ClassReader(in).accept(node, 0);
+        }
+        return node;
     }
 
     private static List<AnnotationNode> annotations(MethodNode method) {
