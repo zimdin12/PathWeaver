@@ -2,7 +2,6 @@ package dev.pathweaver.search;
 
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
@@ -15,7 +14,6 @@ public final class SearchWorker extends Thread {
 
     private boolean searching;
     private PreparedSearch search;
-    private RandomSource random;
 
     public SearchWorker(Runnable task, String name) {
         super(task, name);
@@ -90,12 +88,5 @@ public final class SearchWorker extends Thread {
     public static Object pathCost(Map<?, ?> live, Object pathType) {
         PreparedSearch search = currentSearch();
         return search == null ? live.get(pathType) : search.cost(pathType);
-    }
-
-    public static RandomSource random(Mob mob) {
-        SearchWorker worker = current();
-        if (worker == null) return mob.getRandom();
-        if (worker.random == null) worker.random = RandomSource.create();
-        return worker.random;
     }
 }

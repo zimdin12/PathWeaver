@@ -103,8 +103,11 @@ public final class SameRouteTest {
             navigation.pathweaver$finder().setMaxVisitedNodes(VISITED_NODES);
             for (BlockPos to : List.of(new BlockPos(6, 2, 6), new BlockPos(1, 2, 4), new BlockPos(6, 3, 1))) {
                 Question question = new Question(Set.of(helper.absolutePos(to)), 8, false, 1, 24.0F);
+                // Small flyers that start inside a block pick a random free spot next to it.
+                mob.getRandom().setSeed(7);
                 Path vanilla = navigation.pathweaver$searchNow(question, 1.0F);
                 Map<PathType, Float> costsBefore = new HashMap<>(((MobAccessor) mob).pathweaver$pathCosts());
+                mob.getRandom().setSeed(7);
                 Path worker = onWorker(mob, navigation, question);
                 if (vanilla != null && vanilla.getNodeCount() > 1) routes++;
                 if (!Mobs.describe(vanilla).equals(Mobs.describe(worker))) {

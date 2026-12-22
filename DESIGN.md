@@ -4,11 +4,13 @@
 
 1. A mob's AI calls `moveTo`, vanilla decides to recompute a route, or a villager-style brain wants to walk. The mixins in `mixin/` note which of these is running (`MobSearches.during`).
 2. Deep inside that call vanilla reaches its real search, the innermost `createPath`. `MobSearches.takeOver` decides whether a worker takes it.
-3. `PreparedSearch` copies what the search reads from the mob: its path costs, step height, fall distance and a second evaluator with the same settings. It collects the chunks, as vanilla does.
+3. `PreparedSearch` copies what the search reads from the mob: where it stands and starts from, its path costs, step height, fall distance, and a second evaluator with the same settings. It collects the chunks, as vanilla does.
 4. `WorkerPool` runs vanilla's own `PathFinder` on that copy.
 5. At the start and the end of each tick the server thread collects finished searches, and `MobSearches.deliver` does with the route what the vanilla caller would have done.
 
 A direct `createPath` call from an AI stays vanilla. That caller wants the path in its hands.
+
+All of this happens only while the mob's own tick runs (`PathWeaverRuntime.isTicking`). A request from anywhere else is vanilla's from start to end, and a question from anywhere else never sets off a search. Lithium, for one, asks a mob for its route while the mob's chunk unloads. Using a route reads blocks, which there means loading chunks in the middle of unloading them, and that crashes the server.
 
 ## The rule that matters
 
@@ -22,17 +24,17 @@ Versions before 0.10 dropped the search in these cases. Bees gave up on their ow
 
 A request is given up only when the mob no longer wants it: it stopped, died, got another route, or asked for something else. After two such changes of mind in a row the next search runs on the spot, so a fast-moving target cannot starve a mob of routes.
 
-Every accepted search ends in exactly one `Outcome`, and `/pathweaver status` counts them.
+Every accepted search ends in exactly one `Outcome`, except those still out when the server stops. `/pathweaver status` counts them.
 
 ## What a worker may touch
 
-A worker reads the world while the server thread changes it. For block states that is safe: a section swaps its data as a whole, and a read gives the old block or the new one. What is not safe is taken out of its hands:
+A worker reads the world while the server thread changes it. A block read gives the old block or the new one. In the moment a section gets a kind of block it did not have, the read can fail with an error, and the search is done again on the server thread. What is not safe is taken out of the worker's hands:
 
 | Shared thing | What the worker gets |
 |---|---|
 | The world's cache of block types | A new one per search (`PathfindingContextMixin`) |
 | The mob's path costs, which two evaluators change during a search | A copy. The mob's own are put back at once (`PreparedSearch`) |
-| The mob's attributes and random source | Values read beforehand, and its own random source |
+| Where the mob is, whether it stands or swims, its attributes | Read beforehand, including the first step of the search |
 | Block entities, which a chunk may delete while looking them up | None. An open shulker box counts as a closed one (`PathNavigationRegionMixin`) |
 | Fabric's table of block rules | A copy of every fixed rule. A rule that looks at the world ends the search with `NeedsServerThread` (`LandRules`) |
 | Lithium's block counts per section | "Not safe to skip", so it looks at each block (`LithiumPathNodeCacheMixin`) |
