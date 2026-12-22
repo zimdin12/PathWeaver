@@ -26,6 +26,7 @@ jobs:
           path: build/${{ matrix.mc }}/libs/pathweaver-*.jar
   client:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -37,8 +38,8 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-      - run: sudo apt-get update && sudo apt-get install -y xvfb
-      - run: xvfb-run --auto-servernum ./gradlew runClientGameTest -Pmc=${{ matrix.mc }} --console=plain
+      - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x720x24 +extension GLX" ./gradlew runClientGameTest -Pmc=${{ matrix.mc }} --console=plain
       - if: always()
         uses: actions/upload-artifact@v4
         with:
