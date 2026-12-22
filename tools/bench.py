@@ -105,7 +105,7 @@ def turn(server, folder, number, enabled):
     if state != ("on" if enabled else "off"):
         sys.exit(f"asked for enabled={enabled}, but PathWeaver is {state}")
     searches = lambda: int(server.answer("pathweaver status", r"since the world started: (\d+)"))
-    ticks = lambda: int(server.answer("time query gametime", r"The time is (\d+)"))
+    ticks = lambda: int(server.answer("time query gametime", r"time is (\d+)"))
     before, begin = searches(), ticks()
     # Every zombie needs a new route when the player jumps to the next corner. Each turn has the same three jumps.
     corners = [(-34, -34), (34, -34), (34, 28), (-34, 28)]
