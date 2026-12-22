@@ -33,6 +33,7 @@ jobs:
           path: jars
       - run: |
           for jar in jars/*/pathweaver-*[0-9].jar; do
+            mkdir -p "out/$(dirname "$jar")"
             unzip -qo "$jar" -d "out/$(dirname "$jar")"
           done
           cd out/jars
