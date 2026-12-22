@@ -26,7 +26,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${mc}"
     // Compiled against the oldest loader the mod accepts. Loader 0.20 brings a Mixin whose annotations compile to
     // a form that 0.19 cannot read, and the game then crashes at startup there.
-    compileOnly "net.fabricmc:fabric-loader:${oldest_loader}"
+    compileOnly("net.fabricmc:fabric-loader") { version { strictly oldest_loader } }
     localRuntime "net.fabricmc:fabric-loader:${v.fabric_loader}"
     testImplementation "net.fabricmc:fabric-loader:${v.fabric_loader}"
     implementation "net.fabricmc.fabric-api:fabric-api:${v.fabric_api}"
