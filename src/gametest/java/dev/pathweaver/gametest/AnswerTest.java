@@ -2,8 +2,10 @@ package dev.pathweaver.gametest;
 
 import static dev.pathweaver.gametest.Mobs.check;
 
+import dev.pathweaver.PathWeaver;
 import dev.pathweaver.PathWeaverRuntime;
 import dev.pathweaver.search.Outcome;
+import java.lang.reflect.Field;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -132,8 +134,13 @@ public final class AnswerTest {
         Mobs.floor(helper);
         Mob zombie = Mobs.still(helper, "zombie", 1, 2, 1);
         moveTo(helper, zombie, new BlockPos(6, 2, 6));
-        // Vanilla recomputes at most every 20 ticks, and tests next door change blocks close enough to cause one.
-        helper.runAfterDelay(60, () -> {
+        boolean[] asked = new boolean[1];
+        helper.onEachTick(() -> {
+            // Vanilla recomputes at most every 20 ticks, and tests next door change blocks close enough to cause one.
+            long since = helper.getLevel().getGameTime() - lastRecompute(zombie);
+            if (asked[0] || helper.getTick() < 60 || since <= 20) return;
+            asked[0] = true;
+            PathWeaver.LOG.info("AnswerTest recomputes at tick {}, {} after the last time", helper.getTick(), since);
             Path before = Mobs.route(zombie);
             check(helper, before != null, "the first route is gone");
             zombie.setOnGround(true);
@@ -144,6 +151,16 @@ public final class AnswerTest {
             helper.succeedWhen(() -> check(helper, Mobs.route(zombie) != null && Mobs.route(zombie) != before,
                 "the route was not recomputed"));
         });
+    }
+
+    private static long lastRecompute(Mob mob) {
+        try {
+            Field time = PathNavigation.class.getDeclaredField("timeLastRecompute");
+            time.setAccessible(true);
+            return time.getLong(mob.getNavigation());
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 
     /** The reported bug: a bee going home forgot its hive when the route was not there at once. */
