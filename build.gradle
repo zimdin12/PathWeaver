@@ -1,0 +1,40 @@
+plugins { id "net.fabricmc.fabric-loom" version "1.19.7" }
+
+// Starts the normal game, not a development one, with a finished PathWeaver jar and the usual mods beside it.
+def of = [ // Minecraft: Loader, Fabric API, Cloth Config, Mod Menu, Lithium
+    "26.1.1": ["0.19.3", "0.145.4+26.1.1", "26.1.154+fabric", "18.0.0-beta.1", null],
+    "26.1.2": ["0.19.3", "0.155.5+26.1.2", "26.1.154+fabric", "18.0.0-beta.1", "mc26.1.2-0.24.7-fabric"],
+    "26.2"  : ["0.20.1", "0.161.2+26.2", "26.2.155+fabric", "18.0.0-beta.1", "mc26.2-0.25.3-fabric"],
+    "26.3"  : ["0.20.1", "0.170.0+26.3", "26.3.159+fabric", "21.0.0", "mc26.3-0.26.6-fabric"],
+    "26.4"  : ["0.20.1", "0.169.5+26.4.1", "26.4.173+fabric", "22.0.0-rc.3", null],
+    "26.4.1": ["0.20.1", "0.170.0+26.4.1", "26.4.173+fabric", "22.0.0-rc.3", "mc26.4-0.27.1-fabric"]]
+def (loader, api, cloth, menu, lithium) = of[mc]
+if (project.hasProperty("api")) api = project.property("api")
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url "https://api.modrinth.com/maven" } }
+        filter { includeGroup "maven.modrinth" }
+    }
+    mavenCentral()
+}
+configurations { mods { transitive = false } }
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    implementation "net.fabricmc:fabric-loader:${loader}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${api}"
+    implementation fabricApi.module("fabric-client-gametest-api-v1", api)
+    mods fabricApi.module("fabric-client-gametest-api-v1", api)
+    mods "net.fabricmc.fabric-api:fabric-api:${api}"
+    mods "maven.modrinth:cloth-config:${cloth}"
+    mods "maven.modrinth:modmenu:${menu}"
+    if (lithium) mods "maven.modrinth:lithium:${lithium}"
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+
+tasks.register("launch", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(tasks.jar, configurations.mods, file("jars/${project.property('jar')}"))
+    jvmArgs.addAll("-Dfabric.client.gametest", "-Xmx3G")
+    runDir = file("run")
+    outputs.upToDateWhen { false }
+}

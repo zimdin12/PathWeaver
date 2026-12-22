@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "id": "launchcheck", "version": "1.0.0", "name": "Launch check", "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["launchcheck.LaunchCheck"] },
+  "depends": { "pathweaver": "*", "fabric-api": "*" }
+}
