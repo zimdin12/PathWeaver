@@ -8,7 +8,9 @@ When a mob wants to go somewhere, Minecraft searches for a route on the same thr
 
 ## What it does for you
 
-PERFORMANCE_SECTION
+On a 219-mod server with 1,500 zombies chasing a player and 300 other mobs, **a typical tick was about 6% shorter** with PathWeaver on. That is the median of 26 on/off comparisons, and 20 of them were faster. [Numbers and method](https://github.com/Zimdin12/PathWeaver/blob/master/docs/PERFORMANCE.md).
+
+PathWeaver can only take away the time your server spends on finding routes. If that is a big part, you gain more. If it is almost none, you gain nothing.
 
 It only helps if pathfinding is what slows you down. [How to check with spark](https://github.com/Zimdin12/PathWeaver/blob/master/docs/IS-IT-YOUR-BOTTLENECK.md) takes ten minutes. Chunk generation, hopper lines and crowded animal pens are different problems, and PathWeaver does nothing for them.
 
