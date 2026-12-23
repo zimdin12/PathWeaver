@@ -31,6 +31,8 @@ One jar now runs on Minecraft 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
 - `/pathweaver status` accounts for every search once, in plain words. New: `/pathweaver reload`.
 - The mod is about a sixth of its former size.
 
+*Entries from here on mention documents that 0.10 removed, such as `ROADMAP.md` and `docs/evidence/`. They are all in the [0.9.0 sources](https://github.com/zimdin12/PathWeaver/tree/v0.9.0).*
+
 ## 0.9.1 for 26.3: Fabric API 0.169.4 and newer no longer crash the game
 
 Fabric API 0.169.4+26.3 (2026-12-13) moved the land path-type map from `LandPathTypeRegistry` to
